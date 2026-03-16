@@ -19,6 +19,39 @@ const TravelerPaymentsPanel = () => {
     const [transactions] = useState(MOCK_TRANSACTIONS);
     const [isAddingCard, setIsAddingCard] = useState(false);
     const [newCard, setNewCard] = useState({ name: '', number: '', expiry: '', cvc: '' });
+    const [errors, setErrors] = useState({});
+
+    const validateForm = () => {
+        const newErrors = {};
+        if (!newCard.name.trim()) newErrors.name = "Name is required";
+
+        const cleanNumber = newCard.number.replace(/\D/g, '');
+        if (cleanNumber.length < 15 || cleanNumber.length > 16) {
+            newErrors.number = "Must be 15-16 digits";
+        }
+
+        const expiryRegex = /^(0[1-9]|1[0-2])\/?([0-9]{2})$/;
+        if (!expiryRegex.test(newCard.expiry)) {
+            newErrors.expiry = "Use MM/YY format";
+        } else {
+            const [, month, year] = newCard.expiry.match(expiryRegex);
+            const now = new Date();
+            const currentYear = parseInt(now.getFullYear().toString().slice(-2), 10);
+            const currentMonth = now.getMonth() + 1;
+            const expYear = parseInt(year, 10);
+            const expMonth = parseInt(month, 10);
+            if (expYear < currentYear || (expYear === currentYear && expMonth < currentMonth)) {
+                newErrors.expiry = "Card has expired";
+            }
+        }
+
+        if (!/^\d{3,4}$/.test(newCard.cvc)) {
+            newErrors.cvc = "Must be 3-4 digits";
+        }
+
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
 
     const handleRemoveCard = (id) => {
         if (window.confirm('Are you sure you want to remove this payment method?')) {
@@ -35,6 +68,8 @@ const TravelerPaymentsPanel = () => {
 
     const handleAddCardSubmit = (e) => {
         e.preventDefault();
+
+        if (!validateForm()) return;
 
         // Simple mock logic to determine card type and color based on first digit
         let type = 'Visa';
@@ -64,7 +99,7 @@ const TravelerPaymentsPanel = () => {
                 {!isAddingCard && (
                     <button
                         onClick={() => setIsAddingCard(true)}
-                        className="btn btn-outline"
+                        className="btn btn-dark"
                         style={{ fontSize: '0.9rem', padding: '8px 16px' }}
                     >
                         + Add Payment Method
@@ -83,11 +118,11 @@ const TravelerPaymentsPanel = () => {
                                 <input
                                     type="text"
                                     placeholder="John Doe"
-                                    required
                                     value={newCard.name}
-                                    onChange={e => setNewCard({ ...newCard, name: e.target.value })}
-                                    style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px' }}
+                                    onChange={e => { setNewCard({ ...newCard, name: e.target.value }); setErrors({ ...errors, name: '' }) }}
+                                    style={{ width: '100%', padding: '10px 12px', border: errors.name ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', outline: 'none' }}
                                 />
+                                {errors.name && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.name}</span>}
                             </div>
                             <div className="form-group" style={{ margin: 0 }}>
                                 <label style={{ fontSize: '0.85rem', color: '#64748b', display: 'block', marginBottom: '5px' }}>Card Number</label>
@@ -95,11 +130,11 @@ const TravelerPaymentsPanel = () => {
                                     type="text"
                                     placeholder="0000 0000 0000 0000"
                                     maxLength="19"
-                                    required
                                     value={newCard.number}
-                                    onChange={e => setNewCard({ ...newCard, number: e.target.value })}
-                                    style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px' }}
+                                    onChange={e => { setNewCard({ ...newCard, number: e.target.value }); setErrors({ ...errors, number: '' }) }}
+                                    style={{ width: '100%', padding: '10px 12px', border: errors.number ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', outline: 'none' }}
                                 />
+                                {errors.number && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.number}</span>}
                             </div>
                             <div className="form-group" style={{ margin: 0 }}>
                                 <label style={{ fontSize: '0.85rem', color: '#64748b', display: 'block', marginBottom: '5px' }}>Expiry Date</label>
@@ -107,11 +142,11 @@ const TravelerPaymentsPanel = () => {
                                     type="text"
                                     placeholder="MM/YY"
                                     maxLength="5"
-                                    required
                                     value={newCard.expiry}
-                                    onChange={e => setNewCard({ ...newCard, expiry: e.target.value })}
-                                    style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px' }}
+                                    onChange={e => { setNewCard({ ...newCard, expiry: e.target.value }); setErrors({ ...errors, expiry: '' }) }}
+                                    style={{ width: '100%', padding: '10px 12px', border: errors.expiry ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', outline: 'none' }}
                                 />
+                                {errors.expiry && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.expiry}</span>}
                             </div>
                             <div className="form-group" style={{ margin: 0 }}>
                                 <label style={{ fontSize: '0.85rem', color: '#64748b', display: 'block', marginBottom: '5px' }}>CVC</label>
@@ -119,11 +154,11 @@ const TravelerPaymentsPanel = () => {
                                     type="text"
                                     placeholder="123"
                                     maxLength="4"
-                                    required
                                     value={newCard.cvc}
-                                    onChange={e => setNewCard({ ...newCard, cvc: e.target.value })}
-                                    style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px' }}
+                                    onChange={e => { setNewCard({ ...newCard, cvc: e.target.value }); setErrors({ ...errors, cvc: '' }) }}
+                                    style={{ width: '100%', padding: '10px 12px', border: errors.cvc ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', outline: 'none' }}
                                 />
+                                {errors.cvc && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.cvc}</span>}
                             </div>
                         </div>
                         <div style={{ display: 'flex', gap: '15px', marginTop: '20px' }}>
@@ -158,7 +193,8 @@ const TravelerPaymentsPanel = () => {
                                         top: '12px',
                                         right: '12px',
                                         background: '#ecfdf5',
-                                        color: '#10b981',
+                                        border: '1px solid #a7f3d0',
+                                        color: '#047857',
                                         padding: '4px 10px',
                                         borderRadius: '20px',
                                         fontSize: '0.75rem',
@@ -236,12 +272,13 @@ const TravelerPaymentsPanel = () => {
                                     <td style={{ padding: '16px 24px' }}>
                                         <span style={{
                                             display: 'inline-block',
-                                            padding: '4px 12px',
+                                            padding: '3px 12px',
                                             borderRadius: '20px',
                                             fontSize: '0.8rem',
                                             fontWeight: '600',
                                             backgroundColor: txn.status === 'Completed' ? '#ecfdf5' : '#fef2f2',
-                                            color: txn.status === 'Completed' ? '#10b981' : '#ef4444'
+                                            border: txn.status === 'Completed' ? '1px solid #a7f3d0' : '1px solid #fecaca',
+                                            color: txn.status === 'Completed' ? '#047857' : '#b91c1c'
                                         }}>
                                             {txn.status}
                                         </span>

@@ -13,14 +13,57 @@ const HOTELS_DATA = {
 const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
     const [paymentMethod, setPaymentMethod] = useState('card');
     const [isProcessing, setIsProcessing] = useState(false);
+    const [cardDetails, setCardDetails] = useState({ name: '', number: '', expiry: '', cvc: '' });
+    const [ssn, setSsn] = useState('');
+    const [errors, setErrors] = useState({});
 
     const hotel = HOTELS_DATA[hotelId] || { name: 'Premium Hotel', price: 150, location: 'Sri Lanka' };
     const NIGHTS = 5;
     const TAXES_AND_FEES = 85;
     const TOTAL = (hotel.price * NIGHTS) + TAXES_AND_FEES;
 
+    const validateCheckoutForm = () => {
+        const newErrors = {};
+
+        if (paymentMethod === 'card') {
+            if (!cardDetails.name.trim()) newErrors.name = "Name is required";
+
+            const cleanNumber = cardDetails.number.replace(/\D/g, '');
+            if (cleanNumber.length < 15 || cleanNumber.length > 16) {
+                newErrors.number = "Must be 15-16 digits";
+            }
+
+            const expiryRegex = /^(0[1-9]|1[0-2])\/?([0-9]{2})$/;
+            if (!expiryRegex.test(cardDetails.expiry)) {
+                newErrors.expiry = "Use MM/YY format";
+            } else {
+                const [, month, year] = cardDetails.expiry.match(expiryRegex);
+                const now = new Date();
+                const currentYear = parseInt(now.getFullYear().toString().slice(-2), 10);
+                const currentMonth = now.getMonth() + 1;
+                const expYear = parseInt(year, 10);
+                const expMonth = parseInt(month, 10);
+                if (expYear < currentYear || (expYear === currentYear && expMonth < currentMonth)) {
+                    newErrors.expiry = "Card has expired";
+                }
+            }
+
+            if (!/^\d{3,4}$/.test(cardDetails.cvc)) {
+                newErrors.cvc = "Must be 3-4 digits";
+            }
+        } else if (paymentMethod === 'paylater') {
+            if (!/^\d{4}$/.test(ssn)) {
+                newErrors.ssn = "Must be exactly 4 digits";
+            }
+        }
+
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
+
     const handleCheckout = async (e) => {
         e.preventDefault();
+        if (!validateCheckoutForm()) return;
         setIsProcessing(true);
         // Simulate API/Gateway processing delay
         await new Promise(resolve => setTimeout(resolve, 2000));
@@ -95,20 +138,24 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                                     <div className="card-fields">
                                         <div className="form-group">
                                             <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Name on Card</label>
-                                            <input type="text" placeholder="John Doe" required style={{ width: '100%', padding: '12px', border: '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px' }} />
+                                            <input type="text" placeholder="John Doe" value={cardDetails.name} onChange={e => { setCardDetails({ ...cardDetails, name: e.target.value }); setErrors({ ...errors, name: '' }) }} style={{ width: '100%', padding: '12px', border: errors.name ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
+                                            {errors.name && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.name}</span>}
                                         </div>
                                         <div className="form-group" style={{ marginTop: '15px' }}>
                                             <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Card Number</label>
-                                            <input type="text" placeholder="0000 0000 0000 0000" maxLength="19" required style={{ width: '100%', padding: '12px', border: '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px' }} />
+                                            <input type="text" placeholder="0000 0000 0000 0000" maxLength="19" value={cardDetails.number} onChange={e => { setCardDetails({ ...cardDetails, number: e.target.value }); setErrors({ ...errors, number: '' }) }} style={{ width: '100%', padding: '12px', border: errors.number ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
+                                            {errors.number && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.number}</span>}
                                         </div>
                                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '15px' }}>
                                             <div className="form-group">
                                                 <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Expiry Date</label>
-                                                <input type="text" placeholder="MM/YY" maxLength="5" required style={{ width: '100%', padding: '12px', border: '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px' }} />
+                                                <input type="text" placeholder="MM/YY" maxLength="5" value={cardDetails.expiry} onChange={e => { setCardDetails({ ...cardDetails, expiry: e.target.value }); setErrors({ ...errors, expiry: '' }) }} style={{ width: '100%', padding: '12px', border: errors.expiry ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
+                                                {errors.expiry && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.expiry}</span>}
                                             </div>
                                             <div className="form-group">
                                                 <label style={{ fontSize: '0.85rem', color: '#64748b' }}>CVC</label>
-                                                <input type="text" placeholder="123" maxLength="4" required style={{ width: '100%', padding: '12px', border: '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px' }} />
+                                                <input type="text" placeholder="123" maxLength="4" value={cardDetails.cvc} onChange={e => { setCardDetails({ ...cardDetails, cvc: e.target.value }); setErrors({ ...errors, cvc: '' }) }} style={{ width: '100%', padding: '12px', border: errors.cvc ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
+                                                {errors.cvc && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.cvc}</span>}
                                             </div>
                                         </div>
                                     </div>
@@ -128,7 +175,8 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                                         <p style={{ color: '#64748b', marginBottom: '15px' }}>First payment of ${(TOTAL / 4).toFixed(2)} due today.</p>
                                         <div className="form-group">
                                             <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Social Security Number (Last 4 digits)</label>
-                                            <input type="password" placeholder="••••" maxLength="4" required style={{ width: '100%', padding: '12px', border: '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px' }} />
+                                            <input type="password" placeholder="••••" maxLength="4" value={ssn} onChange={e => { setSsn(e.target.value); setErrors({ ...errors, ssn: '' }) }} style={{ width: '100%', padding: '12px', border: errors.ssn ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
+                                            {errors.ssn && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.ssn}</span>}
                                         </div>
                                     </div>
                                 )}
@@ -189,7 +237,7 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                                 <span style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>${TOTAL.toFixed(2)}</span>
                             </div>
 
-                            <div style={{ textAlign: 'center', color: '#10b981', fontSize: '0.85rem', fontWeight: '600', padding: '12px', background: '#ecfdf5', borderRadius: '8px' }}>
+                            <div style={{ textAlign: 'center', color: '#047857', fontSize: '0.85rem', fontWeight: '600', padding: '12px', background: '#ecfdf5', borderRadius: '8px', border: '1px solid #a7f3d0' }}>
                                 🔒 Secure 256-bit Encrypted Checkout
                             </div>
                         </div>

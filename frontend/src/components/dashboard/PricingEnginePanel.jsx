@@ -6,16 +6,70 @@ const PricingEnginePanel = () => {
         { id: 2, name: 'Early Bird (30+ Days Advance)', discount: 10, active: true },
         { id: 3, name: 'Last Minute Deal (24 hrs)', discount: 20, active: false }
     ]);
+    const [isAddingRule, setIsAddingRule] = useState(false);
 
     const toggleRule = (id) => {
         setRules(rules.map(rule => rule.id === id ? { ...rule, active: !rule.active } : rule));
     };
 
+    const handleAddRuleSubmit = (e) => {
+        e.preventDefault();
+        // Mock save implementation
+        alert('New rule added successfully!');
+        setIsAddingRule(false);
+    };
+
+    if (isAddingRule) {
+        return (
+            <div>
+                <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                    <h2 className="panel-title">Add New Pricing Rule</h2>
+                    <button className="btn btn-outline btn-sm" onClick={() => setIsAddingRule(false)}>
+                        &larr; Back to Rules
+                    </button>
+                </div>
+
+                <div style={{ background: '#fff', borderRadius: '12px', padding: '30px', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+                    <form onSubmit={handleAddRuleSubmit}>
+                        <div style={{ marginBottom: '20px' }}>
+                            <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-light)', fontWeight: '500' }}>Rule Name</label>
+                            <input type="text" required placeholder="e.g. Winter Holiday Special" style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+                            <div>
+                                <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-light)', fontWeight: '500' }}>Adjustment Type</label>
+                                <select style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#fff' }}>
+                                    <option value="discount">Discount (-)</option>
+                                    <option value="surge">Surge (+)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-light)', fontWeight: '500' }}>Percentage (%)</label>
+                                <input type="number" required min="1" max="100" placeholder="10" style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
+                            </div>
+                        </div>
+
+                        <div style={{ marginBottom: '30px' }}>
+                            <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-light)', fontWeight: '500' }}>Conditions (Optional)</label>
+                            <textarea placeholder="Apply to all properties..." style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1', minHeight: '100px', resize: 'vertical' }}></textarea>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '15px' }}>
+                            <button type="submit" className="btn btn-primary" style={{ padding: '12px 24px' }}>Save Rule</button>
+                            <button type="button" className="btn btn-outline" onClick={() => setIsAddingRule(false)} style={{ padding: '12px 24px', border: '1px solid #cbd5e1', color: '#64748b' }}>Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div>
             <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                 <h2 className="panel-title">Dynamic Pricing Engine</h2>
-                <button className="btn btn-primary btn-sm">+ Add Rule</button>
+                <button className="btn btn-primary btn-sm" onClick={() => setIsAddingRule(true)}>+ Add Rule</button>
             </div>
 
             <p style={{ color: 'var(--text-light)', marginBottom: '30px' }}>
@@ -38,8 +92,9 @@ const PricingEnginePanel = () => {
                                 <td style={{ padding: '20px', fontWeight: '500' }}>{rule.name}</td>
                                 <td style={{ padding: '20px' }}>
                                     <span style={{
-                                        color: rule.discount > 0 ? '#10b981' : '#ef4444',
+                                        color: rule.discount > 0 ? '#047857' : '#b91c1c',
                                         background: rule.discount > 0 ? '#d1fae5' : '#fee2e2',
+                                        border: rule.discount > 0 ? '1px solid #a7f3d0' : '1px solid #fecaca',
                                         padding: '5px 10px',
                                         borderRadius: '20px',
                                         fontWeight: 'bold',
@@ -56,23 +111,25 @@ const PricingEnginePanel = () => {
                                             display: 'inline-block',
                                             width: '50px',
                                             height: '26px',
-                                            background: rule.active ? 'var(--primary-color)' : '#cbd5e1',
+                                            background: rule.active ? 'var(--primary)' : 'var(--charcoal-soft)',
+                                            border: rule.active ? '1px solid var(--primary)' : '1px solid var(--charcoal)',
                                             borderRadius: '13px',
                                             position: 'relative',
                                             cursor: 'pointer',
-                                            transition: 'background 0.3s'
+                                            transition: 'background 0.3s, border 0.3s'
                                         }}
                                     >
                                         <div style={{
                                             position: 'absolute',
-                                            top: '3px',
-                                            left: rule.active ? '27px' : '3px',
+                                            top: '2px', /* Adjust top because of 1px border on parent */
+                                            left: rule.active ? '25px' : '2px', /* Adjust left */
                                             width: '20px',
                                             height: '20px',
                                             background: '#fff',
+                                            border: '1px solid #cbd5e1',
                                             borderRadius: '50%',
                                             transition: 'left 0.3s',
-                                            boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
+                                            boxShadow: '0 2px 4px rgba(0,0,0,0.5)'
                                         }}></div>
                                     </div>
                                 </td>

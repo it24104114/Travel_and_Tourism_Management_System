@@ -2,9 +2,11 @@ import { useState } from 'react';
 
 const PricingEnginePanel = () => {
     const [rules, setRules] = useState([
-        { id: 1, name: 'Summer Season Peak', discount: -15, active: true }, // Negative discount = percentage increase
-        { id: 2, name: 'Early Bird (30+ Days Advance)', discount: 10, active: true },
-        { id: 3, name: 'Last Minute Deal (24 hrs)', discount: 20, active: false }
+        { id: 1, name: 'Platinum Member Exclusive', discount: 25, audience: 'Platinum', active: true },
+        { id: 2, name: 'Gold Member Perks', discount: 15, audience: 'Gold', active: true },
+        { id: 3, name: 'New Member Welcome', discount: 10, audience: 'New Members', active: true },
+        { id: 4, name: 'Winter Holiday Special', discount: 20, audience: 'All Members', active: false },
+        { id: 5, name: 'Summer Season Peak', discount: -15, audience: 'All Members', active: true } // Negative discount = percentage increase
     ]);
     const [isAddingRule, setIsAddingRule] = useState(false);
 
@@ -36,7 +38,18 @@ const PricingEnginePanel = () => {
                             <input type="text" required placeholder="e.g. Winter Holiday Special" style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+                            <div>
+                                <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-light)', fontWeight: '500' }}>Target Audience</label>
+                                <select style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#fff' }}>
+                                    <option value="All Members">All Members</option>
+                                    <option value="New Members">New Members</option>
+                                    <option value="Bronze">Bronze Tier</option>
+                                    <option value="Silver">Silver Tier</option>
+                                    <option value="Gold">Gold Tier</option>
+                                    <option value="Platinum">Platinum Tier</option>
+                                </select>
+                            </div>
                             <div>
                                 <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-light)', fontWeight: '500' }}>Adjustment Type</label>
                                 <select style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#fff' }}>
@@ -81,6 +94,7 @@ const PricingEnginePanel = () => {
                     <thead style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                         <tr>
                             <th style={{ padding: '15px 20px', textAlign: 'left', color: 'var(--text-light)', fontWeight: '600' }}>Rule Name</th>
+                            <th style={{ padding: '15px 20px', textAlign: 'left', color: 'var(--text-light)', fontWeight: '600' }}>Target Audience</th>
                             <th style={{ padding: '15px 20px', textAlign: 'left', color: 'var(--text-light)', fontWeight: '600' }}>Rate Adjustment</th>
                             <th style={{ padding: '15px 20px', textAlign: 'center', color: 'var(--text-light)', fontWeight: '600' }}>Status</th>
                             <th style={{ padding: '15px 20px', textAlign: 'right', color: 'var(--text-light)', fontWeight: '600' }}>Actions</th>
@@ -90,6 +104,18 @@ const PricingEnginePanel = () => {
                         {rules.map(rule => (
                             <tr key={rule.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
                                 <td style={{ padding: '20px', fontWeight: '500' }}>{rule.name}</td>
+                                <td style={{ padding: '20px' }}>
+                                    <span style={{
+                                        background: '#f1f5f9',
+                                        color: '#475569',
+                                        padding: '4px 8px',
+                                        borderRadius: '4px',
+                                        fontSize: '0.85rem',
+                                        fontWeight: '500'
+                                    }}>
+                                        {rule.audience}
+                                    </span>
+                                </td>
                                 <td style={{ padding: '20px' }}>
                                     <span style={{
                                         color: rule.discount > 0 ? '#047857' : '#b91c1c',

@@ -1,23 +1,57 @@
 import { useState } from 'react';
 
+const TIERS = [
+    { name: 'Bronze', minPoints: 0, color: 'linear-gradient(135deg, #cd7f32 0%, #8b4513 100%)' },
+    { name: 'Silver', minPoints: 5000, color: 'linear-gradient(135deg, #9ca3af 0%, #4b5563 100%)' },
+    { name: 'Gold', minPoints: 10000, color: 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)' },
+    { name: 'Platinum', minPoints: 20000, color: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)' }
+];
+
 const RewardsPanel = () => {
-    // Mock user points and tier data
-    const points = 15400;
-    const tier = 'Gold';
-    const nextTier = 'Platinum';
-    const pointsToNext = 4600;
+    // Starting with 4800 points just below Silver for demonstration
+    const [points, setPoints] = useState(4800);
+
+    const getTierInfo = (currentPoints) => {
+        let currentTier = TIERS[0];
+        let nextTier = TIERS[1];
+
+        for (let i = 0; i < TIERS.length; i++) {
+            if (currentPoints >= TIERS[i].minPoints) {
+                currentTier = TIERS[i];
+                nextTier = TIERS[i + 1] || null;
+            }
+        }
+
+        const pointsToNext = nextTier ? nextTier.minPoints - currentPoints : 0;
+
+        let progressPercentage = 100;
+        if (nextTier) {
+            const pointsInCurrentTier = currentPoints - currentTier.minPoints;
+            const tierRange = nextTier.minPoints - currentTier.minPoints;
+            progressPercentage = (pointsInCurrentTier / tierRange) * 100;
+        }
+
+        return { currentTier, nextTier, pointsToNext, progressPercentage };
+    };
+
+    const { currentTier, nextTier, pointsToNext, progressPercentage } = getTierInfo(points);
+
+    const earnPoints = (amount, serviceName) => {
+        setPoints(prev => prev + amount);
+        // Optional: you could add a toast notification instead of alert for better UI later
+    };
 
     return (
         <div>
-            <div className="panel-header">
+            <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                 <h2 className="panel-title">Rewards & Loyalty</h2>
             </div>
 
             {/* Status Card */}
-            <div style={{ background: 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)', color: 'white', borderRadius: '12px', padding: '30px', marginBottom: '30px', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ background: currentTier.color, color: 'white', borderRadius: '12px', padding: '30px', marginBottom: '30px', position: 'relative', overflow: 'hidden', transition: 'background 0.5s ease' }}>
                 <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div>
-                        <h3 style={{ fontSize: '2rem', marginBottom: '5px' }}>{tier} Member</h3>
+                    <div style={{ flex: 1 }}>
+                        <h3 style={{ fontSize: '2rem', marginBottom: '5px' }}>{currentTier.name} Member</h3>
                         <p style={{ opacity: 0.9 }}>Enjoy exclusive perks and discounts on travel.</p>
                     </div>
                     <div style={{ textAlign: 'right' }}>
@@ -28,13 +62,21 @@ const RewardsPanel = () => {
 
                 {/* Progress Bar */}
                 <div style={{ marginTop: '30px', position: 'relative', zIndex: 1 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.9rem' }}>
-                        <span>Current: {tier}</span>
-                        <span>{pointsToNext.toLocaleString()} points to {nextTier}</span>
-                    </div>
-                    <div style={{ height: '8px', background: 'rgba(255,255,255,0.3)', borderRadius: '4px', overflow: 'hidden' }}>
-                        <div style={{ width: `${(points / (points + pointsToNext)) * 100}%`, height: '100%', background: 'white', borderRadius: '4px' }}></div>
-                    </div>
+                    {nextTier ? (
+                        <>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.9rem' }}>
+                                <span>Current: {currentTier.name}</span>
+                                <span>{pointsToNext.toLocaleString()} points to {nextTier.name}</span>
+                            </div>
+                            <div style={{ height: '8px', background: 'rgba(255,255,255,0.3)', borderRadius: '4px', overflow: 'hidden' }}>
+                                <div style={{ width: `${progressPercentage}%`, height: '100%', background: 'white', borderRadius: '4px', transition: 'width 0.5s ease' }}></div>
+                            </div>
+                        </>
+                    ) : (
+                        <div style={{ fontSize: '1rem', fontWeight: '600' }}>
+                            🎉 You have reached the highest tier! Check back for new rewards.
+                        </div>
+                    )}
                 </div>
 
                 {/* Decorative Elements */}
@@ -42,29 +84,44 @@ const RewardsPanel = () => {
                 <div style={{ position: 'absolute', bottom: '-20%', left: '10%', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%', zIndex: 0 }}></div>
             </div>
 
+            {/* Earn Points Simulation */}
+            <h3 style={{ fontSize: '1.2rem', marginBottom: '15px', color: '#0f172a' }}>Earn Star Points</h3>
+            <p style={{ color: '#64748b', marginBottom: '20px', fontSize: '0.9rem' }}>Use platform services to gather points and automatically upgrade your tier.</p>
+            <div style={{ display: 'flex', gap: '15px', marginBottom: '40px', flexWrap: 'wrap' }}>
+                <button onClick={() => earnPoints(500, 'Hotel Booking')} className="btn btn-outline-dark" style={{ padding: '10px 20px' }}>
+                    🏨 Book a Hotel (+500 pts)
+                </button>
+                <button onClick={() => earnPoints(1200, 'Flight Booking')} className="btn btn-outline-dark" style={{ padding: '10px 20px' }}>
+                    ✈️ Book a Flight (+1200 pts)
+                </button>
+                <button onClick={() => earnPoints(150, 'Ride')} className="btn btn-outline-dark" style={{ padding: '10px 20px' }}>
+                    🚕 Take a Ride (+150 pts)
+                </button>
+            </div>
+
             {/* Redemption Options */}
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '20px', color: 'var(--text-color)' }}>Redeem Points</h3>
+            <h3 style={{ fontSize: '1.2rem', marginBottom: '20px', color: '#0f172a' }}>Redeem Points</h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px' }}>
 
                 <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '20px', textAlign: 'center', transition: 'transform 0.3s ease', cursor: 'pointer' }} className="reward-item">
                     <div style={{ fontSize: '3rem', marginBottom: '10px' }}>✈️</div>
                     <h4 style={{ marginBottom: '10px' }}>Free Domestic Flight</h4>
-                    <p style={{ color: 'var(--primary-color)', fontWeight: 'bold', marginBottom: '15px' }}>10,000 Points</p>
-                    <button className="btn btn-outline" style={{ width: '100%' }}>Redeem</button>
+                    <p style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '15px' }}>10,000 Points</p>
+                    <button className="btn btn-outline-dark" style={{ width: '100%' }}>Redeem</button>
                 </div>
 
                 <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '20px', textAlign: 'center', transition: 'transform 0.3s ease', cursor: 'pointer' }} className="reward-item">
                     <div style={{ fontSize: '3rem', marginBottom: '10px' }}>🏨</div>
                     <h4 style={{ marginBottom: '10px' }}>1 Night Luxury Hotel</h4>
-                    <p style={{ color: 'var(--primary-color)', fontWeight: 'bold', marginBottom: '15px' }}>8,500 Points</p>
-                    <button className="btn btn-outline" style={{ width: '100%' }}>Redeem</button>
+                    <p style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '15px' }}>8,500 Points</p>
+                    <button className="btn btn-outline-dark" style={{ width: '100%' }}>Redeem</button>
                 </div>
 
                 <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '20px', textAlign: 'center', transition: 'transform 0.3s ease', cursor: 'pointer' }} className="reward-item">
                     <div style={{ fontSize: '3rem', marginBottom: '10px' }}>🚕</div>
                     <h4 style={{ marginBottom: '10px' }}>Airport Transfer</h4>
-                    <p style={{ color: 'var(--primary-color)', fontWeight: 'bold', marginBottom: '15px' }}>2,000 Points</p>
-                    <button className="btn btn-outline" style={{ width: '100%' }}>Redeem</button>
+                    <p style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '15px' }}>2,000 Points</p>
+                    <button className="btn btn-outline-dark" style={{ width: '100%' }}>Redeem</button>
                 </div>
 
             </div>

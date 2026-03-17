@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import '../../pages/public/CheckoutPage.css'; // Reuse existing CSS, just drop the global layout wrappers
 
 const HOTELS_DATA = {

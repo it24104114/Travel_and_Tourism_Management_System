@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 
 // Mock Data for Saved Cards
 const MOCK_CARDS = [

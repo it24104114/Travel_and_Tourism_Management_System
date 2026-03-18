@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import '../../pages/public/CheckoutPage.css'; // Reuse existing CSS, just drop the global layout wrappers
 
 const HOTELS_DATA = {
@@ -12,44 +12,120 @@ const HOTELS_DATA = {
 
 const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
     const [paymentMethod, setPaymentMethod] = useState('card');
+    const [savedCards, setSavedCards] = useState([]);
+    const [selectedCardId, setSelectedCardId] = useState('new');
+    const [loadingCards, setLoadingCards] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
     const [cardDetails, setCardDetails] = useState({ name: '', number: '', expiry: '', cvc: '' });
+    const [enteredCvv, setEnteredCvv] = useState('');
     const [ssn, setSsn] = useState('');
     const [errors, setErrors] = useState({});
+
+    // Pricing dependencies
+    const [userTier, setUserTier] = useState('BRONZE');
+    const [offers, setOffers] = useState([]);
+
+    useEffect(() => {
+        const userId = localStorage.getItem('userId');
+        const token = localStorage.getItem('token');
+        if (userId && token) {
+            setLoadingCards(true);
+            fetch(`http://localhost:8081/api/pricing/saved-cards/user/${userId}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            })
+                .then(res => res.json())
+                .then(data => {
+                    setSavedCards(data);
+                    if (data.length > 0) {
+                        const defaultCard = data.find(c => c.isDefault);
+                        setSelectedCardId(defaultCard ? defaultCard.cardId.toString() : data[0].cardId.toString());
+                    }
+                    setLoadingCards(false);
+                })
+                .catch(err => {
+                    console.error("Failed to fetch saved cards:", err);
+                    setLoadingCards(false);
+                });
+
+            // Fetch User Tier
+            fetch(`http://localhost:8081/api/auth/users/${userId}/tier`)
+                .then(res => res.json())
+                .then(data => setUserTier(data.memberTier || 'BRONZE'))
+                .catch(err => console.error("Failed to fetch user tier:", err));
+
+            // Fetch Rate Adjustments (Offers)
+            fetch(`http://localhost:8081/api/pricing/tier-offers`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            })
+                .then(res => res.json())
+                .then(data => setOffers(data))
+                .catch(err => console.error("Failed to fetch pricing offers:", err));
+        }
+    }, []);
 
     const hotel = HOTELS_DATA[hotelId] || { name: 'Premium Hotel', price: 150, location: 'Sri Lanka' };
     const NIGHTS = 5;
     const TAXES_AND_FEES = 85;
-    const TOTAL = (hotel.price * NIGHTS) + TAXES_AND_FEES;
+    const subtotal = hotel.price * NIGHTS;
+
+    let activeDiscount = null;
+    let maxDiscountPercent = 0;
+
+    offers.forEach(offer => {
+        if (offer.active) {
+            // "LOYALTY" target applies if tier is anything above BRONZE
+            const isLoyaltyTarget = offer.targetTier === 'LOYALTY' && userTier !== 'BRONZE';
+            if (offer.targetTier === 'ALL' || offer.targetTier === userTier || isLoyaltyTarget) {
+                if (offer.discountPercentage > maxDiscountPercent) {
+                    activeDiscount = offer;
+                    maxDiscountPercent = offer.discountPercentage;
+                }
+            }
+        }
+    });
+
+    const discountAmount = activeDiscount ? Math.round(subtotal * (activeDiscount.discountPercentage / 100) * 100) / 100 : 0;
+    const TOTAL = subtotal + TAXES_AND_FEES - discountAmount;
 
     const validateCheckoutForm = () => {
         const newErrors = {};
 
         if (paymentMethod === 'card') {
-            if (!cardDetails.name.trim()) newErrors.name = "Name is required";
+            if (selectedCardId === 'new') {
+                if (!cardDetails.name.trim()) newErrors.name = "Name is required";
 
-            const cleanNumber = cardDetails.number.replace(/\D/g, '');
-            if (cleanNumber.length < 15 || cleanNumber.length > 16) {
-                newErrors.number = "Must be 15-16 digits";
-            }
-
-            const expiryRegex = /^(0[1-9]|1[0-2])\/?([0-9]{2})$/;
-            if (!expiryRegex.test(cardDetails.expiry)) {
-                newErrors.expiry = "Use MM/YY format";
-            } else {
-                const [, month, year] = cardDetails.expiry.match(expiryRegex);
-                const now = new Date();
-                const currentYear = parseInt(now.getFullYear().toString().slice(-2), 10);
-                const currentMonth = now.getMonth() + 1;
-                const expYear = parseInt(year, 10);
-                const expMonth = parseInt(month, 10);
-                if (expYear < currentYear || (expYear === currentYear && expMonth < currentMonth)) {
-                    newErrors.expiry = "Card has expired";
+                const cleanNumber = cardDetails.number.replace(/\D/g, '');
+                if (cleanNumber.length < 15 || cleanNumber.length > 16) {
+                    newErrors.number = "Must be 15-16 digits";
                 }
-            }
 
-            if (!/^\d{3,4}$/.test(cardDetails.cvc)) {
-                newErrors.cvc = "Must be 3-4 digits";
+                const expiryRegex = /^(0[1-9]|1[0-2])\/?([0-9]{2})$/;
+                if (!expiryRegex.test(cardDetails.expiry)) {
+                    newErrors.expiry = "Use MM/YY format";
+                } else {
+                    const [, month, year] = cardDetails.expiry.match(expiryRegex);
+                    const now = new Date();
+                    const currentYear = parseInt(now.getFullYear().toString().slice(-2), 10);
+                    const currentMonth = now.getMonth() + 1;
+                    const expYear = parseInt(year, 10);
+                    const expMonth = parseInt(month, 10);
+                    if (expYear < currentYear || (expYear === currentYear && expMonth < currentMonth)) {
+                        newErrors.expiry = "Card has expired";
+                    }
+                }
+
+                if (!/^\d{3,4}$/.test(cardDetails.cvc)) {
+                    newErrors.cvc = "Must be 3-4 digits";
+                }
+            } else {
+                if (!enteredCvv) {
+                    newErrors.enteredCvv = "CVV is required to confirm payment";
+                } else {
+                    const selected = savedCards.find(c => c.cardId.toString() === selectedCardId);
+                    if (selected && enteredCvv !== selected.cvv) {
+                        newErrors.enteredCvv = "Incorrect CVV";
+                    }
+                }
             }
         } else if (paymentMethod === 'paylater') {
             if (!/^\d{4}$/.test(ssn)) {
@@ -65,11 +141,72 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
         e.preventDefault();
         if (!validateCheckoutForm()) return;
         setIsProcessing(true);
-        // Simulate API/Gateway processing delay
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        setIsProcessing(false);
-        alert(`Payment successful! Your trip to ${hotel.name} is booked.`);
-        onCheckoutComplete();
+
+        try {
+            const userId = localStorage.getItem('userId');
+            if (!userId) {
+                alert("You must be logged in to complete checkout.");
+                setIsProcessing(false);
+                return;
+            }
+
+            const payload = {
+                userId: parseInt(userId, 10),
+                amount: TOTAL,
+                paymentMethod: paymentMethod.toUpperCase(),
+                bookingId: null,
+                packageId: null // mock dashboard hotels violate db foreign keys
+            };
+
+            const token = localStorage.getItem('token');
+            const res = await fetch(`http://localhost:8081/api/pricing/payments/process`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                if (paymentMethod === 'card' && selectedCardId === 'new') {
+                    let type = 'Visa';
+                    let color = '#1A1F71';
+                    if (cardDetails.number.startsWith('5')) { type = 'Mastercard'; color = '#EB001B'; }
+                    else if (cardDetails.number.startsWith('3')) { type = 'Amex'; color = '#002663'; }
+
+                    const newCardObj = {
+                        userId: parseInt(userId, 10),
+                        cardName: cardDetails.name,
+                        cardNumberLast4: cardDetails.number.slice(-4) || '****',
+                        expiryDate: cardDetails.expiry,
+                        cvv: cardDetails.cvc,
+                        cardType: type,
+                        brandColor: color,
+                        isDefault: savedCards.length === 0
+                    };
+                    await fetch(`http://localhost:8081/api/pricing/saved-cards`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify(newCardObj)
+                    }).catch(e => console.error("Failed to save card", e));
+                }
+
+                alert(`Payment successful! Your trip to ${hotel.name} is booked. Star Points and Coins have been added to your profile!`);
+                onCheckoutComplete();
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                alert(`Payment failed: ${errData.error || res.statusText}`);
+            }
+        } catch (error) {
+            console.error("Payment error", error);
+            alert("An error occurred while processing your payment. Please try again.");
+        } finally {
+            setIsProcessing(false);
+        }
     };
 
     return (
@@ -104,7 +241,7 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
 
                     {/* Left Col: Form */}
                     <div className="checkout-form-container" style={{ margin: 0, padding: '30px', borderRadius: '24px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-                        <h2 style={{ marginBottom: '20px', color: 'var(--primary-color)', fontSize: '1.5rem' }}>Payment Details</h2>
+                        <h2 style={{ marginBottom: '20px', color: 'var(--primary, #0f766e)', fontSize: '1.5rem' }}>Payment Details</h2>
                         <form onSubmit={handleCheckout}>
 
                             {/* Payment Method Selector */}
@@ -136,28 +273,93 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                             <div className="payment-details-form" style={{ marginTop: '30px' }}>
                                 {paymentMethod === 'card' && (
                                     <div className="card-fields">
-                                        <div className="form-group">
-                                            <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Name on Card</label>
-                                            <input type="text" placeholder="John Doe" value={cardDetails.name} onChange={e => { setCardDetails({ ...cardDetails, name: e.target.value }); setErrors({ ...errors, name: '' }) }} style={{ width: '100%', padding: '12px', border: errors.name ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
-                                            {errors.name && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.name}</span>}
-                                        </div>
-                                        <div className="form-group" style={{ marginTop: '15px' }}>
-                                            <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Card Number</label>
-                                            <input type="text" placeholder="0000 0000 0000 0000" maxLength="19" value={cardDetails.number} onChange={e => { setCardDetails({ ...cardDetails, number: e.target.value }); setErrors({ ...errors, number: '' }) }} style={{ width: '100%', padding: '12px', border: errors.number ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
-                                            {errors.number && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.number}</span>}
-                                        </div>
-                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '15px' }}>
-                                            <div className="form-group">
-                                                <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Expiry Date</label>
-                                                <input type="text" placeholder="MM/YY" maxLength="5" value={cardDetails.expiry} onChange={e => { setCardDetails({ ...cardDetails, expiry: e.target.value }); setErrors({ ...errors, expiry: '' }) }} style={{ width: '100%', padding: '12px', border: errors.expiry ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
-                                                {errors.expiry && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.expiry}</span>}
+                                        {loadingCards ? (
+                                            <p style={{ color: '#64748b', fontSize: '0.9rem' }}>Loading saved cards...</p>
+                                        ) : savedCards.length > 0 && (
+                                            <div style={{ marginBottom: '20px' }}>
+                                                <label style={{ fontSize: '0.85rem', color: '#64748b', display: 'block', marginBottom: '10px' }}>Select Payment Method</label>
+                                                {savedCards.map(c => (
+                                                    <div key={c.cardId} style={{ marginBottom: '10px' }}>
+                                                        <label style={{
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            padding: '12px 16px',
+                                                            border: selectedCardId === c.cardId.toString() ? '1px solid var(--primary)' : '1px solid #e2e8f0',
+                                                            borderRadius: selectedCardId === c.cardId.toString() ? '8px 8px 0 0' : '8px',
+                                                            cursor: 'pointer',
+                                                            background: selectedCardId === c.cardId.toString() ? '#f0fdf4' : 'white',
+                                                            margin: 0
+                                                        }}>
+                                                            <input
+                                                                type="radio"
+                                                                name="savedCard"
+                                                                value={c.cardId.toString()}
+                                                                checked={selectedCardId === c.cardId.toString()}
+                                                                onChange={(e) => { setSelectedCardId(e.target.value); setEnteredCvv(''); setErrors({ ...errors, enteredCvv: '' }); }}
+                                                                style={{ marginRight: '15px' }}
+                                                            />
+                                                            <div>
+                                                                <div style={{ fontWeight: '500', color: '#0f172a' }}>{c.cardType} ending in {c.cardNumberLast4}</div>
+                                                                <div style={{ fontSize: '0.8rem', color: '#64748b' }}>Expires {c.expiryDate} {c.isDefault && <span style={{ color: '#047857', fontWeight: '500', marginLeft: '8px' }}>(Default)</span>}</div>
+                                                            </div>
+                                                        </label>
+                                                        {selectedCardId === c.cardId.toString() && (
+                                                            <div style={{ padding: '15px 16px 15px 45px', background: '#f8fafc', border: '1px solid var(--primary)', borderTop: 'none', borderRadius: '0 0 8px 8px' }}>
+                                                                <label style={{ fontSize: '0.8rem', color: '#64748b', display: 'block', marginBottom: '6px' }}>Confirm CVV</label>
+                                                                <input type="password" maxLength="4" placeholder="***" value={enteredCvv} onChange={e => { setEnteredCvv(e.target.value); setErrors({ ...errors, enteredCvv: '' }); }} style={{ width: '80px', padding: '8px', border: errors.enteredCvv ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '4px', outline: 'none' }} />
+                                                                {errors.enteredCvv && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.enteredCvv}</span>}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                                <label style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    padding: '12px 16px',
+                                                    border: selectedCardId === 'new' ? '1px solid var(--primary)' : '1px solid #e2e8f0',
+                                                    borderRadius: '8px',
+                                                    cursor: 'pointer',
+                                                    background: selectedCardId === 'new' ? '#f0fdf4' : 'white'
+                                                }}>
+                                                    <input
+                                                        type="radio"
+                                                        name="savedCard"
+                                                        value="new"
+                                                        checked={selectedCardId === 'new'}
+                                                        onChange={(e) => { setSelectedCardId(e.target.value); setEnteredCvv(''); setErrors({ ...errors, enteredCvv: '' }); }}
+                                                        style={{ marginRight: '15px' }}
+                                                    />
+                                                    <div style={{ fontWeight: '500', color: '#0f172a' }}>Add a new credit / debit card</div>
+                                                </label>
                                             </div>
-                                            <div className="form-group">
-                                                <label style={{ fontSize: '0.85rem', color: '#64748b' }}>CVC</label>
-                                                <input type="text" placeholder="123" maxLength="4" value={cardDetails.cvc} onChange={e => { setCardDetails({ ...cardDetails, cvc: e.target.value }); setErrors({ ...errors, cvc: '' }) }} style={{ width: '100%', padding: '12px', border: errors.cvc ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
-                                                {errors.cvc && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.cvc}</span>}
+                                        )}
+
+                                        {selectedCardId === 'new' && (
+                                            <div style={{ marginTop: savedCards.length > 0 ? '20px' : '0' }}>
+                                                <div className="form-group">
+                                                    <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Name on Card</label>
+                                                    <input type="text" placeholder="John Doe" value={cardDetails.name} onChange={e => { setCardDetails({ ...cardDetails, name: e.target.value }); setErrors({ ...errors, name: '' }) }} style={{ width: '100%', padding: '12px', border: errors.name ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
+                                                    {errors.name && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.name}</span>}
+                                                </div>
+                                                <div className="form-group" style={{ marginTop: '15px' }}>
+                                                    <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Card Number</label>
+                                                    <input type="text" placeholder="0000 0000 0000 0000" maxLength="19" value={cardDetails.number} onChange={e => { setCardDetails({ ...cardDetails, number: e.target.value }); setErrors({ ...errors, number: '' }) }} style={{ width: '100%', padding: '12px', border: errors.number ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
+                                                    {errors.number && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.number}</span>}
+                                                </div>
+                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '15px' }}>
+                                                    <div className="form-group">
+                                                        <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Expiry Date</label>
+                                                        <input type="text" placeholder="MM/YY" maxLength="5" value={cardDetails.expiry} onChange={e => { setCardDetails({ ...cardDetails, expiry: e.target.value }); setErrors({ ...errors, expiry: '' }) }} style={{ width: '100%', padding: '12px', border: errors.expiry ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
+                                                        {errors.expiry && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.expiry}</span>}
+                                                    </div>
+                                                    <div className="form-group">
+                                                        <label style={{ fontSize: '0.85rem', color: '#64748b' }}>CVC</label>
+                                                        <input type="text" placeholder="123" maxLength="4" value={cardDetails.cvc} onChange={e => { setCardDetails({ ...cardDetails, cvc: e.target.value }); setErrors({ ...errors, cvc: '' }) }} style={{ width: '100%', padding: '12px', border: errors.cvc ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
+                                                        {errors.cvc && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.cvc}</span>}
+                                                    </div>
+                                                </div>
                                             </div>
-                                        </div>
+                                        )}
                                     </div>
                                 )}
                                 {paymentMethod === 'wallet' && (
@@ -189,7 +391,7 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                                     display: 'block',
                                     width: '100%',
                                     textAlign: 'center',
-                                    backgroundColor: isProcessing ? '#94a3b8' : 'var(--primary-color)',
+                                    backgroundColor: isProcessing ? '#94a3b8' : 'var(--primary, #0f766e)',
                                     color: 'white',
                                     padding: '16px',
                                     border: 'none',
@@ -224,11 +426,17 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                             <div style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '15px', marginBottom: '15px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', color: '#475569', fontSize: '0.95rem' }}>
                                     <span>${hotel.price} x {NIGHTS} nights</span>
-                                    <span>${hotel.price * NIGHTS}</span>
+                                    <span>${subtotal.toFixed(2)}</span>
                                 </div>
+                                {activeDiscount && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', color: '#059669', fontSize: '0.95rem', fontWeight: '500' }}>
+                                        <span>Discount: {activeDiscount.offerName} ({activeDiscount.discountPercentage}% off {activeDiscount.targetTier !== 'ALL' ? `for ${activeDiscount.targetTier}` : ''})</span>
+                                        <span>-${discountAmount.toFixed(2)}</span>
+                                    </div>
+                                )}
                                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontSize: '0.95rem' }}>
                                     <span>Taxes & Fees</span>
-                                    <span>${TAXES_AND_FEES}</span>
+                                    <span>${TAXES_AND_FEES.toFixed(2)}</span>
                                 </div>
                             </div>
 

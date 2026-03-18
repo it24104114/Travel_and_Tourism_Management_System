@@ -5,16 +5,19 @@ const BASE = 'http://localhost:8081/api/pricing/tier-offers';
 const PricingEnginePanel = () => {
     const [rules, setRules] = useState([]);
     const [isAddingRule, setIsAddingRule] = useState(false);
+    const [editingRuleId, setEditingRuleId] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    const [newRule, setNewRule] = useState({
+    const defaultRule = {
         offerName: '',
         targetTier: 'ALL',
         discountPercentage: 10,
         description: '',
         active: true,
         isHoliday: false
-    });
+    };
+
+    const [newRule, setNewRule] = useState(defaultRule);
 
     const getToken = () => localStorage.getItem('token');
 
@@ -77,24 +80,57 @@ const PricingEnginePanel = () => {
         }
     };
 
+    const handleEditClick = (rule) => {
+        setNewRule({ ...rule });
+        setEditingRuleId(rule.offerId);
+        setIsAddingRule(true);
+    };
+
+    const handleCancelForm = () => {
+        setIsAddingRule(false);
+        setEditingRuleId(null);
+        setNewRule(defaultRule);
+    };
+
     const handleAddRuleSubmit = async (e) => {
         e.preventDefault();
         try {
-            const res = await fetch(BASE, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${getToken()}`
-                },
-                body: JSON.stringify(newRule)
-            });
-            if (res.ok) {
-                alert('New rule added successfully!');
-                setIsAddingRule(false);
-                fetchRules();
+            if (editingRuleId) {
+                // Update existing rule
+                const res = await fetch(`${BASE}/${editingRuleId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${getToken()}`
+                    },
+                    body: JSON.stringify(newRule)
+                });
+                if (res.ok) {
+                    alert('Rule updated successfully!');
+                    handleCancelForm();
+                    fetchRules();
+                } else {
+                    const errData = await res.json().catch(() => ({}));
+                    alert(`Failed to update rule: ${errData.error || res.statusText}`);
+                }
             } else {
-                const errData = await res.json().catch(() => ({}));
-                alert(`Failed to save rule: ${errData.error || res.statusText}`);
+                // Create new rule
+                const res = await fetch(BASE, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${getToken()}`
+                    },
+                    body: JSON.stringify(newRule)
+                });
+                if (res.ok) {
+                    alert('New rule added successfully!');
+                    handleCancelForm();
+                    fetchRules();
+                } else {
+                    const errData = await res.json().catch(() => ({}));
+                    alert(`Failed to save rule: ${errData.error || res.statusText}`);
+                }
             }
         } catch (err) {
             console.error('Failed to save rule', err);
@@ -106,8 +142,8 @@ const PricingEnginePanel = () => {
         return (
             <div>
                 <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                    <h2 className="panel-title">Add New Pricing Rule</h2>
-                    <button className="btn btn-outline btn-sm" onClick={() => setIsAddingRule(false)}>
+                    <h2 className="panel-title">{editingRuleId ? 'Edit Pricing Rule' : 'Add New Pricing Rule'}</h2>
+                    <button className="btn btn-outline btn-sm" onClick={handleCancelForm}>
                         &larr; Back to Rules
                     </button>
                 </div>
@@ -155,8 +191,8 @@ const PricingEnginePanel = () => {
                         </div>
 
                         <div style={{ display: 'flex', gap: '15px' }}>
-                            <button type="submit" className="btn btn-primary" style={{ padding: '12px 24px' }}>Save Rule</button>
-                            <button type="button" className="btn btn-outline" onClick={() => setIsAddingRule(false)} style={{ padding: '12px 24px', border: '1px solid #cbd5e1', color: '#64748b' }}>Cancel</button>
+                            <button type="submit" className="btn btn-primary" style={{ padding: '12px 24px' }}>{editingRuleId ? 'Update Rule' : 'Save Rule'}</button>
+                            <button type="button" className="btn btn-outline" onClick={handleCancelForm} style={{ padding: '12px 24px', border: '1px solid #cbd5e1', color: '#64748b' }}>Cancel</button>
                         </div>
                     </form>
                 </div>
@@ -248,6 +284,7 @@ const PricingEnginePanel = () => {
                                     </div>
                                 </td>
                                 <td style={{ padding: '20px', textAlign: 'right' }}>
+                                    <button onClick={() => handleEditClick(rule)} style={{ background: 'none', border: 'none', color: '#3b82f6', cursor: 'pointer', marginRight: '15px' }}>✏️ Edit</button>
                                     <button onClick={() => handleDelete(rule.offerId)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}>🗑️ Delete</button>
                                 </td>
                             </tr>

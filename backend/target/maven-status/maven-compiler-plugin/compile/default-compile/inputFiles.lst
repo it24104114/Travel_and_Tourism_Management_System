@@ -25,6 +25,7 @@
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/booking/entity/TripSchedule.java
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/user/entity/AccommodationProvider.java
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/auth/entity/User.java
+/Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/pricing/repository/SavedCardRepository.java
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/rides/entity/Vehicle.java
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/auth/dto/RegisterRequest.java
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/rides/repository/ServiceProviderRepository.java
@@ -55,6 +56,7 @@
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/finance/entity/Revenue.java
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/pricing/entity/Payment.java
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/common/exception/GlobalExceptionHandler.java
+/Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/pricing/entity/SavedCard.java
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/finance/entity/FinancialTransaction.java
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/booking/entity/BookingStatusHistory.java
 /Users/sayurathejan/Codes/Travel_and_Tourism_Management_System/backend/src/main/java/com/tourism/auth/repository/PasswordResetRepository.java

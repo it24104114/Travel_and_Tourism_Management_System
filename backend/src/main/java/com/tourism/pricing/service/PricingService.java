@@ -6,6 +6,9 @@ import com.tourism.pricing.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import com.tourism.pricing.repository.DiscountCategoryRepository;
+import com.tourism.pricing.repository.MemberTierOfferRepository;
+import com.tourism.pricing.repository.SavedCardRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +34,8 @@ public class PricingService {
     private DiscountCategoryRepository discountRepo;
     @Autowired
     private MemberTierOfferRepository tierOfferRepo;
+    @Autowired
+    private SavedCardRepository savedCardRepo;
 
     @Lazy
     @Autowired
@@ -83,6 +88,49 @@ public class PricingService {
             }
         }
         return saved;
+    }
+
+    // ── Saved Cards ──
+    public List<SavedCard> getSavedCardsByUser(Long userId) {
+        return savedCardRepo.findByUserId(userId);
+    }
+
+    public SavedCard saveCard(SavedCard card) {
+        if (Boolean.TRUE.equals(card.getIsDefault())) {
+            List<SavedCard> existing = savedCardRepo.findByUserId(card.getUserId());
+            for (SavedCard ec : existing) {
+                if (!ec.getCardId().equals(card.getCardId())) {
+                    ec.setIsDefault(false);
+                    savedCardRepo.save(ec);
+                }
+            }
+        } else {
+            // if it's the only card, make it default regardless
+            List<SavedCard> existing = savedCardRepo.findByUserId(card.getUserId());
+            if (existing.isEmpty() || (existing.size() == 1 && existing.get(0).getCardId().equals(card.getCardId()))) {
+                card.setIsDefault(true);
+            }
+        }
+        return savedCardRepo.save(card);
+    }
+
+    public void deleteSavedCard(Long id) {
+        savedCardRepo.deleteById(id);
+    }
+
+    public SavedCard setCardAsDefault(Long cardId, Long userId) {
+        List<SavedCard> existing = savedCardRepo.findByUserId(userId);
+        SavedCard target = null;
+        for (SavedCard ec : existing) {
+            if (ec.getCardId().equals(cardId)) {
+                ec.setIsDefault(true);
+                target = ec;
+            } else {
+                ec.setIsDefault(false);
+            }
+            savedCardRepo.save(ec);
+        }
+        return target;
     }
 
     public void deletePayment(Long id) {

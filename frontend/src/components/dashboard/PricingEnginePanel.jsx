@@ -16,9 +16,13 @@ const PricingEnginePanel = () => {
         isHoliday: false
     });
 
+    const getToken = () => localStorage.getItem('token');
+
     const fetchRules = async () => {
         try {
-            const res = await fetch(BASE);
+            const res = await fetch(BASE, {
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
             if (res.ok) {
                 const data = await res.json();
                 setRules(data);
@@ -38,24 +42,38 @@ const PricingEnginePanel = () => {
         try {
             const res = await fetch(`${BASE}/${rule.offerId}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${getToken()}`
+                },
                 body: JSON.stringify({ ...rule, active: !rule.active })
             });
             if (res.ok) {
                 setRules(rules.map(r => r.offerId === rule.offerId ? { ...r, active: !r.active } : r));
+            } else {
+                alert('Failed to update rule status.');
             }
         } catch (err) {
             console.error('Failed to update rule', err);
+            alert('Error updating rule status.');
         }
     };
 
     const handleDelete = async (id) => {
         if (!window.confirm('Are you sure you want to delete this rule?')) return;
         try {
-            const res = await fetch(`${BASE}/${id}`, { method: 'DELETE' });
-            if (res.ok) fetchRules();
+            const res = await fetch(`${BASE}/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+            if (res.ok) {
+                fetchRules();
+            } else {
+                alert('Failed to delete rule.');
+            }
         } catch (err) {
             console.error('Failed to delete rule', err);
+            alert('Error deleting rule.');
         }
     };
 
@@ -64,16 +82,23 @@ const PricingEnginePanel = () => {
         try {
             const res = await fetch(BASE, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${getToken()}`
+                },
                 body: JSON.stringify(newRule)
             });
             if (res.ok) {
                 alert('New rule added successfully!');
                 setIsAddingRule(false);
                 fetchRules();
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                alert(`Failed to save rule: ${errData.error || res.statusText}`);
             }
         } catch (err) {
             console.error('Failed to save rule', err);
+            alert('Error saving rule.');
         }
     };
 

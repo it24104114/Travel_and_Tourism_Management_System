@@ -1,37 +1,70 @@
 package com.tourism.pricing.service;
 
+import com.tourism.auth.service.AuthService;
 import com.tourism.pricing.entity.*;
 import com.tourism.pricing.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 @Service
+@SuppressWarnings("null")
 public class PricingService {
 
-    @Autowired private PaymentRepository paymentRepo;
-    @Autowired private WalletRepository walletRepo;
-    @Autowired private WalletTransactionRepository walletTxRepo;
-    @Autowired private CoinRedemptionRepository coinRepo;
-    @Autowired private TourPackageRepository packageRepo;
-    @Autowired private PackageOfferRepository offerRepo;
-    @Autowired private DiscountCategoryRepository discountRepo;
+    @Autowired
+    private PaymentRepository paymentRepo;
+    @Autowired
+    private WalletRepository walletRepo;
+    @Autowired
+    private WalletTransactionRepository walletTxRepo;
+    @Autowired
+    private CoinRedemptionRepository coinRepo;
+    @Autowired
+    private TourPackageRepository packageRepo;
+    @Autowired
+    private PackageOfferRepository offerRepo;
+    @Autowired
+    private DiscountCategoryRepository discountRepo;
+    @Autowired
+    private MemberTierOfferRepository tierOfferRepo;
+
+    @Lazy
+    @Autowired
+    private AuthService authService;
 
     // ── Payments ──
-    public List<Payment> getAllPayments() { return paymentRepo.findAll(); }
-    public List<Payment> getPaymentsByUser(Long userId) { return paymentRepo.findByUserId(userId); }
-    public Optional<Payment> getPaymentById(Long id) { return paymentRepo.findById(id); }
-    public Payment savePayment(Payment p) { return paymentRepo.save(p); }
+    public List<Payment> getAllPayments() {
+        return paymentRepo.findAll();
+    }
+
+    public List<Payment> getPaymentsByUser(Long userId) {
+        return paymentRepo.findByUserId(userId);
+    }
+
+    public Optional<Payment> getPaymentById(Long id) {
+        return paymentRepo.findById(id);
+    }
+
+    public Payment savePayment(Payment p) {
+        return paymentRepo.save(p);
+    }
+
     public Payment processPayment(Payment p) {
         p.setPaymentStatus("COMPLETED");
         Payment saved = paymentRepo.save(p);
         // Award coins: 1 coin per $10 spent
-        int coins = (int)(p.getAmount() / 10);
+        int coins = (int) (p.getAmount() / 10);
         if (coins > 0) {
             Wallet wallet = walletRepo.findByUserId(p.getUserId())
-                    .orElseGet(() -> { Wallet w = new Wallet(); w.setUserId(p.getUserId()); return walletRepo.save(w); });
+                    .orElseGet(() -> {
+                        Wallet w = new Wallet();
+                        w.setUserId(p.getUserId());
+                        return walletRepo.save(w);
+                    });
             wallet.setTotalCoins(wallet.getTotalCoins() + coins);
             walletRepo.save(wallet);
             WalletTransaction tx = new WalletTransaction();
@@ -41,16 +74,35 @@ public class PricingService {
             tx.setDescription("Coins earned from payment #" + saved.getPaymentId());
             walletTxRepo.save(tx);
         }
+        // Award star points: 1 point per $5 spent (for tier upgrades)
+        int starPoints = (int) (p.getAmount() / 5);
+        if (starPoints > 0 && p.getUserId() != null) {
+            try {
+                authService.addStarPoints(p.getUserId(), starPoints);
+            } catch (Exception ignored) {
+            }
+        }
         return saved;
     }
-    public void deletePayment(Long id) { paymentRepo.deleteById(id); }
+
+    public void deletePayment(Long id) {
+        paymentRepo.deleteById(id);
+    }
 
     // ── Wallets ──
-    public Optional<Wallet> getWalletByUser(Long userId) { return walletRepo.findByUserId(userId); }
+    public Optional<Wallet> getWalletByUser(Long userId) {
+        return walletRepo.findByUserId(userId);
+    }
+
     public Wallet createOrGetWallet(Long userId) {
         return walletRepo.findByUserId(userId)
-                .orElseGet(() -> { Wallet w = new Wallet(); w.setUserId(userId); return walletRepo.save(w); });
+                .orElseGet(() -> {
+                    Wallet w = new Wallet();
+                    w.setUserId(userId);
+                    return walletRepo.save(w);
+                });
     }
+
     public Wallet topUpWallet(Long userId, Double amount) {
         Wallet w = createOrGetWallet(userId);
         w.setBalance(w.getBalance() + amount);
@@ -63,14 +115,21 @@ public class PricingService {
         walletTxRepo.save(tx);
         return w;
     }
-    public List<WalletTransaction> getWalletTransactions(Long walletId) { return walletTxRepo.findByWalletId(walletId); }
+
+    public List<WalletTransaction> getWalletTransactions(Long walletId) {
+        return walletTxRepo.findByWalletId(walletId);
+    }
 
     // ── Coin Redemptions ──
-    public List<CoinRedemption> getRedemptionsByUser(Long userId) { return coinRepo.findByUserId(userId); }
+    public List<CoinRedemption> getRedemptionsByUser(Long userId) {
+        return coinRepo.findByUserId(userId);
+    }
+
     public CoinRedemption redeemCoins(Long userId, Integer coinsToRedeem) {
         Wallet wallet = walletRepo.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("Wallet not found"));
-        if (wallet.getTotalCoins() < coinsToRedeem) throw new RuntimeException("Insufficient coins");
+        if (wallet.getTotalCoins() < coinsToRedeem)
+            throw new RuntimeException("Insufficient coins");
         double discount = coinsToRedeem * 0.10; // 10 cents per coin
         wallet.setTotalCoins(wallet.getTotalCoins() - coinsToRedeem);
         walletRepo.save(wallet);
@@ -82,19 +141,81 @@ public class PricingService {
     }
 
     // ── Packages ──
-    public List<TourPackage> getAllPackages() { return packageRepo.findAll(); }
-    public Optional<TourPackage> getPackageById(Long id) { return packageRepo.findById(id); }
-    public TourPackage savePackage(TourPackage p) { return packageRepo.save(p); }
-    public void deletePackage(Long id) { packageRepo.deleteById(id); }
+    public List<TourPackage> getAllPackages() {
+        return packageRepo.findAll();
+    }
+
+    public Optional<TourPackage> getPackageById(Long id) {
+        return packageRepo.findById(id);
+    }
+
+    public TourPackage savePackage(TourPackage p) {
+        return packageRepo.save(p);
+    }
+
+    public void deletePackage(Long id) {
+        packageRepo.deleteById(id);
+    }
 
     // ── Package Offers ──
-    public List<PackageOffer> getOffersByPackage(Long packageId) { return offerRepo.findByPackageId(packageId); }
-    public List<PackageOffer> getAllOffers() { return offerRepo.findAll(); }
-    public PackageOffer saveOffer(PackageOffer o) { return offerRepo.save(o); }
-    public void deleteOffer(Long id) { offerRepo.deleteById(id); }
+    public List<PackageOffer> getOffersByPackage(Long packageId) {
+        return offerRepo.findByPackageId(packageId);
+    }
+
+    public List<PackageOffer> getAllOffers() {
+        return offerRepo.findAll();
+    }
+
+    public PackageOffer saveOffer(PackageOffer o) {
+        return offerRepo.save(o);
+    }
+
+    public void deleteOffer(Long id) {
+        offerRepo.deleteById(id);
+    }
 
     // ── Discount Categories ──
-    public List<DiscountCategory> getAllDiscounts() { return discountRepo.findAll(); }
-    public DiscountCategory saveDiscount(DiscountCategory d) { return discountRepo.save(d); }
-    public void deleteDiscount(Long id) { discountRepo.deleteById(id); }
+    public List<DiscountCategory> getAllDiscounts() {
+        return discountRepo.findAll();
+    }
+
+    public DiscountCategory saveDiscount(DiscountCategory d) {
+        return discountRepo.save(d);
+    }
+
+    public void deleteDiscount(Long id) {
+        discountRepo.deleteById(id);
+    }
+
+    // ── Member Tier Offers ──
+    public List<MemberTierOffer> getAllTierOffers() {
+        return tierOfferRepo.findAll();
+    }
+
+    /**
+     * Returns active offers for the given tier PLUS all-member and holiday offers
+     */
+    public List<MemberTierOffer> getOffersForTier(String tier) {
+        List<MemberTierOffer> result = new ArrayList<>();
+        result.addAll(tierOfferRepo.findByTargetTier(tier));
+        // Add ALL-member offers not already included
+        tierOfferRepo.findByTargetTier("ALL").forEach(o -> {
+            if (!result.contains(o))
+                result.add(o);
+        });
+        // Add active holiday offers
+        tierOfferRepo.findByIsHolidayTrue().forEach(o -> {
+            if (!result.contains(o))
+                result.add(o);
+        });
+        return result.stream().filter(MemberTierOffer::isActive).toList();
+    }
+
+    public MemberTierOffer saveTierOffer(MemberTierOffer offer) {
+        return tierOfferRepo.save(offer);
+    }
+
+    public void deleteTierOffer(Long id) {
+        tierOfferRepo.deleteById(id);
+    }
 }

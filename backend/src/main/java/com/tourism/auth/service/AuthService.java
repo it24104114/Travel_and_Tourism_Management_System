@@ -14,14 +14,21 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Service
+@SuppressWarnings("null")
 public class AuthService {
 
-    @Autowired private UserRepository userRepo;
-    @Autowired private SessionRepository sessionRepo;
-    @Autowired private AuditLogRepository auditRepo;
-    @Autowired private PasswordResetRepository pwdResetRepo;
-    @Autowired private PasswordEncoder passwordEncoder;
-    @Autowired private JwtUtil jwtUtil;
+    @Autowired
+    private UserRepository userRepo;
+    @Autowired
+    private SessionRepository sessionRepo;
+    @Autowired
+    private AuditLogRepository auditRepo;
+    @Autowired
+    private PasswordResetRepository pwdResetRepo;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private JwtUtil jwtUtil;
 
     public LoginResponse register(RegisterRequest req) {
         if (userRepo.existsByEmail(req.getEmail())) {
@@ -70,7 +77,8 @@ public class AuthService {
     public void resetPassword(String token, String newPassword) {
         PasswordReset reset = pwdResetRepo.findByResetToken(token)
                 .orElseThrow(() -> new RuntimeException("Invalid token"));
-        if (reset.isUsed()) throw new RuntimeException("Token already used");
+        if (reset.isUsed())
+            throw new RuntimeException("Token already used");
         User user = userRepo.findById(reset.getUserId())
                 .orElseThrow(() -> new RuntimeException("User not found"));
         user.setPassword(passwordEncoder.encode(newPassword));
@@ -95,16 +103,31 @@ public class AuthService {
         auditRepo.save(l);
     }
 
-    public List<User> getAllUsers() { return userRepo.findAll().stream().filter(u -> !"DELETED".equals(u.getAccountStatus())).collect(java.util.stream.Collectors.toList()); }
-    public Optional<User> getUserById(Long id) { return userRepo.findById(id); }
-    public Optional<User> getUserByEmail(String email) { return userRepo.findByEmail(email); }
-    public List<User> getUsersByRole(String role) { return userRepo.findByRole(role); }
+    public List<User> getAllUsers() {
+        return userRepo.findAll().stream().filter(u -> !"DELETED".equals(u.getAccountStatus()))
+                .collect(java.util.stream.Collectors.toList());
+    }
+
+    public Optional<User> getUserById(Long id) {
+        return userRepo.findById(id);
+    }
+
+    public Optional<User> getUserByEmail(String email) {
+        return userRepo.findByEmail(email);
+    }
+
+    public List<User> getUsersByRole(String role) {
+        return userRepo.findByRole(role);
+    }
 
     public User updateUser(Long id, User updated) {
         User user = userRepo.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
-        if (updated.getName() != null) user.setName(updated.getName());
-        if (updated.getAccountStatus() != null) user.setAccountStatus(updated.getAccountStatus());
-        if (updated.getRole() != null) user.setRole(updated.getRole());
+        if (updated.getName() != null)
+            user.setName(updated.getName());
+        if (updated.getAccountStatus() != null)
+            user.setAccountStatus(updated.getAccountStatus());
+        if (updated.getRole() != null)
+            user.setRole(updated.getRole());
         return userRepo.save(user);
     }
 
@@ -114,5 +137,31 @@ public class AuthService {
         userRepo.save(user);
     }
 
-    public List<AuditLog> getAuditLogs(Long userId) { return auditRepo.findByUserIdOrderByActionTimeDesc(userId); }
+    public List<AuditLog> getAuditLogs(Long userId) {
+        return auditRepo.findByUserIdOrderByActionTimeDesc(userId);
+    }
+
+    /**
+     * Adds star points to a traveler and auto-recalculates their member tier.
+     * Tiers: BRONZE (0+), SILVER (5000+), GOLD (10000+), PLATINUM (20000+)
+     */
+    public User addStarPoints(Long userId, Integer points) {
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        int current = user.getStarPoints() == null ? 0 : user.getStarPoints();
+        int updated = current + points;
+        user.setStarPoints(updated);
+        user.setMemberTier(calculateTier(updated));
+        return userRepo.save(user);
+    }
+
+    public static String calculateTier(int points) {
+        if (points >= 20000)
+            return "PLATINUM";
+        if (points >= 10000)
+            return "GOLD";
+        if (points >= 5000)
+            return "SILVER";
+        return "BRONZE";
+    }
 }

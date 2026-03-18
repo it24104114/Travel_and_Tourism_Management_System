@@ -14,17 +14,24 @@ import java.util.Map;
 @CrossOrigin(origins = "*")
 public class PricingController {
 
-    @Autowired private PricingService service;
+    @Autowired
+    private PricingService service;
 
     // ── Payments ──
     @GetMapping("/payments")
-    public List<Payment> getAllPayments() { return service.getAllPayments(); }
+    public List<Payment> getAllPayments() {
+        return service.getAllPayments();
+    }
 
     @GetMapping("/payments/user/{userId}")
-    public List<Payment> getByUser(@PathVariable Long userId) { return service.getPaymentsByUser(userId); }
+    public List<Payment> getByUser(@PathVariable Long userId) {
+        return service.getPaymentsByUser(userId);
+    }
 
     @PostMapping("/payments")
-    public Payment createPayment(@RequestBody Payment p) { return service.savePayment(p); }
+    public Payment createPayment(@RequestBody Payment p) {
+        return service.savePayment(p);
+    }
 
     @PostMapping("/payments/process")
     public ResponseEntity<?> processPayment(@RequestBody Payment p) {
@@ -67,7 +74,9 @@ public class PricingController {
 
     // ── Coin Redemptions ──
     @GetMapping("/coins/user/{userId}")
-    public List<CoinRedemption> getRedemptions(@PathVariable Long userId) { return service.getRedemptionsByUser(userId); }
+    public List<CoinRedemption> getRedemptions(@PathVariable Long userId) {
+        return service.getRedemptionsByUser(userId);
+    }
 
     @PostMapping("/coins/redeem")
     public ResponseEntity<?> redeemCoins(@RequestBody Map<String, Object> body) {
@@ -82,7 +91,9 @@ public class PricingController {
 
     // ── Packages ──
     @GetMapping("/packages")
-    public List<TourPackage> getAllPackages() { return service.getAllPackages(); }
+    public List<TourPackage> getAllPackages() {
+        return service.getAllPackages();
+    }
 
     @GetMapping("/packages/{id}")
     public ResponseEntity<?> getPackage(@PathVariable Long id) {
@@ -90,7 +101,9 @@ public class PricingController {
     }
 
     @PostMapping("/packages")
-    public TourPackage createPackage(@RequestBody TourPackage p) { return service.savePackage(p); }
+    public TourPackage createPackage(@RequestBody TourPackage p) {
+        return service.savePackage(p);
+    }
 
     @PutMapping("/packages/{id}")
     public TourPackage updatePackage(@PathVariable Long id, @RequestBody TourPackage p) {
@@ -106,13 +119,19 @@ public class PricingController {
 
     // ── Package Offers ──
     @GetMapping("/offers")
-    public List<PackageOffer> getAllOffers() { return service.getAllOffers(); }
+    public List<PackageOffer> getAllOffers() {
+        return service.getAllOffers();
+    }
 
     @GetMapping("/offers/package/{packageId}")
-    public List<PackageOffer> getOffersByPackage(@PathVariable Long packageId) { return service.getOffersByPackage(packageId); }
+    public List<PackageOffer> getOffersByPackage(@PathVariable Long packageId) {
+        return service.getOffersByPackage(packageId);
+    }
 
     @PostMapping("/offers")
-    public PackageOffer createOffer(@RequestBody PackageOffer o) { return service.saveOffer(o); }
+    public PackageOffer createOffer(@RequestBody PackageOffer o) {
+        return service.saveOffer(o);
+    }
 
     @DeleteMapping("/offers/{id}")
     public ResponseEntity<?> deleteOffer(@PathVariable Long id) {
@@ -122,10 +141,14 @@ public class PricingController {
 
     // ── Discounts ──
     @GetMapping("/discounts")
-    public List<DiscountCategory> getAllDiscounts() { return service.getAllDiscounts(); }
+    public List<DiscountCategory> getAllDiscounts() {
+        return service.getAllDiscounts();
+    }
 
     @PostMapping("/discounts")
-    public DiscountCategory createDiscount(@RequestBody DiscountCategory d) { return service.saveDiscount(d); }
+    public DiscountCategory createDiscount(@RequestBody DiscountCategory d) {
+        return service.saveDiscount(d);
+    }
 
     @PutMapping("/discounts/{id}")
     public DiscountCategory updateDiscount(@PathVariable Long id, @RequestBody DiscountCategory d) {
@@ -137,5 +160,33 @@ public class PricingController {
     public ResponseEntity<?> deleteDiscount(@PathVariable Long id) {
         service.deleteDiscount(id);
         return ResponseEntity.ok(Map.of("message", "Discount deleted"));
+    }
+
+    // ── Member Tier Offers ──
+    @GetMapping("/tier-offers")
+    public List<MemberTierOffer> getAllTierOffers() {
+        return service.getAllTierOffers();
+    }
+
+    @GetMapping("/tier-offers/{tier}")
+    public List<MemberTierOffer> getOffersForTier(@PathVariable String tier) {
+        return service.getOffersForTier(tier.toUpperCase());
+    }
+
+    @PostMapping("/tier-offers")
+    public MemberTierOffer createTierOffer(@RequestBody MemberTierOffer offer) {
+        return service.saveTierOffer(offer);
+    }
+
+    @PutMapping("/tier-offers/{id}")
+    public MemberTierOffer updateTierOffer(@PathVariable Long id, @RequestBody MemberTierOffer offer) {
+        offer.setOfferId(id);
+        return service.saveTierOffer(offer);
+    }
+
+    @DeleteMapping("/tier-offers/{id}")
+    public ResponseEntity<?> deleteTierOffer(@PathVariable Long id) {
+        service.deleteTierOffer(id);
+        return ResponseEntity.ok(Map.of("message", "Tier offer deleted"));
     }
 }

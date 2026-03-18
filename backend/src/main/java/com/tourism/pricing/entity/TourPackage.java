@@ -2,7 +2,6 @@ package com.tourism.pricing.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
-import java.time.LocalDate;
 
 @Entity
 @Table(name = "tour_packages")

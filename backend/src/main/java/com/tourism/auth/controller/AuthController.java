@@ -69,7 +69,9 @@ public class AuthController {
 
     /* ── User CRUD (Admin) ── */
     @GetMapping("/users")
-    public List<User> getAllUsers() { return authService.getAllUsers(); }
+    public List<User> getAllUsers() {
+        return authService.getAllUsers();
+    }
 
     @GetMapping("/users/{id}")
     public ResponseEntity<?> getUserById(@PathVariable Long id) {
@@ -79,7 +81,9 @@ public class AuthController {
     }
 
     @GetMapping("/users/role/{role}")
-    public List<User> getUsersByRole(@PathVariable String role) { return authService.getUsersByRole(role); }
+    public List<User> getUsersByRole(@PathVariable String role) {
+        return authService.getUsersByRole(role);
+    }
 
     @PutMapping("/users/{id}")
     public ResponseEntity<?> updateUser(@PathVariable Long id, @RequestBody User user) {
@@ -97,5 +101,30 @@ public class AuthController {
     }
 
     @GetMapping("/audit-logs/{userId}")
-    public List<AuditLog> getAuditLogs(@PathVariable Long userId) { return authService.getAuditLogs(userId); }
+    public List<AuditLog> getAuditLogs(@PathVariable Long userId) {
+        return authService.getAuditLogs(userId);
+    }
+
+    @PostMapping("/users/{userId}/points")
+    public ResponseEntity<?> addStarPoints(@PathVariable Long userId, @RequestBody Map<String, Integer> body) {
+        try {
+            Integer points = body.get("points");
+            if (points == null || points <= 0) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Points must be a positive integer"));
+            }
+            return ResponseEntity.ok(authService.addStarPoints(userId, points));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/users/{userId}/tier")
+    public ResponseEntity<?> getUserTier(@PathVariable Long userId) {
+        return authService.getUserById(userId)
+                .map(u -> ResponseEntity.ok(Map.of(
+                        "userId", u.getUserId(),
+                        "starPoints", u.getStarPoints() == null ? 0 : u.getStarPoints(),
+                        "memberTier", u.getMemberTier() == null ? "BRONZE" : u.getMemberTier())))
+                .orElse(ResponseEntity.notFound().build());
+    }
 }

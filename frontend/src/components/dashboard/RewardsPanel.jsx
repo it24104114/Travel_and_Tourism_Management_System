@@ -1,15 +1,33 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
+const BASE = 'http://localhost:8081/api';
 const TIERS = [
-    { name: 'Bronze', minPoints: 0, color: 'linear-gradient(135deg, #cd7f32 0%, #8b4513 100%)' },
-    { name: 'Silver', minPoints: 5000, color: 'linear-gradient(135deg, #9ca3af 0%, #4b5563 100%)' },
-    { name: 'Gold', minPoints: 10000, color: 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)' },
-    { name: 'Platinum', minPoints: 20000, color: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)' }
+    { name: 'BRONZE', label: 'Bronze', minPoints: 0, color: 'linear-gradient(135deg, #cd7f32 0%, #8b4513 100%)' },
+    { name: 'SILVER', label: 'Silver', minPoints: 5000, color: 'linear-gradient(135deg, #9ca3af 0%, #4b5563 100%)' },
+    { name: 'GOLD', label: 'Gold', minPoints: 10000, color: 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)' },
+    { name: 'PLATINUM', label: 'Platinum', minPoints: 20000, color: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)' }
 ];
 
 const RewardsPanel = () => {
-    // Starting with 4800 points just below Silver for demonstration
-    const [points, setPoints] = useState(4800);
+    const [points, setPoints] = useState(0);
+    const [tier, setTier] = useState('BRONZE');
+    const [loading, setLoading] = useState(true);
+    const userId = localStorage.getItem('userId');
+
+    useEffect(() => {
+        if (!userId) return;
+        fetch(`${BASE}/auth/users/${userId}/tier`)
+            .then(res => res.json())
+            .then(data => {
+                setPoints(data.starPoints || 0);
+                setTier(data.memberTier || 'BRONZE');
+                setLoading(false);
+            })
+            .catch(err => {
+                console.error('Error fetching tier:', err);
+                setLoading(false);
+            });
+    }, [userId]);
 
     const getTierInfo = (currentPoints) => {
         let currentTier = TIERS[0];
@@ -36,10 +54,29 @@ const RewardsPanel = () => {
 
     const { currentTier, nextTier, pointsToNext, progressPercentage } = getTierInfo(points);
 
-    const earnPoints = (amount, serviceName) => {
-        setPoints(prev => prev + amount);
-        // Optional: you could add a toast notification instead of alert for better UI later
+    const earnPoints = async (amount, serviceName) => {
+        if (!userId) {
+            alert('User not logged in');
+            return;
+        }
+        try {
+            const res = await fetch(`${BASE}/auth/users/${userId}/points`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ points: amount }),
+            });
+            const data = await res.json();
+            if (res.ok) {
+                setPoints(data.starPoints);
+                setTier(data.memberTier);
+                alert(`Success! You earned ${amount} points for your ${serviceName}.`);
+            }
+        } catch (err) {
+            console.error('Error earning points:', err);
+        }
     };
+
+    if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Loading rewards data...</div>;
 
     return (
         <div>

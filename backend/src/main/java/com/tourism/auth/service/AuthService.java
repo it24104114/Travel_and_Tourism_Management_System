@@ -60,8 +60,10 @@ public class AuthService {
     }
 
     public void logout(Long userId) {
-        sessionRepo.deleteByUserId(userId);
-        log(userId, "LOGOUT");
+        if (userId != null) {
+            sessionRepo.deleteByUserId(userId);
+            log(userId, "LOGOUT");
+        }
     }
 
     public String requestPasswordReset(String email) {
@@ -79,7 +81,7 @@ public class AuthService {
                 .orElseThrow(() -> new RuntimeException("Invalid token"));
         if (reset.isUsed())
             throw new RuntimeException("Token already used");
-        User user = userRepo.findById(reset.getUserId())
+        User user = userRepo.findById(reset.getUserId() != null ? reset.getUserId() : 0L)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepo.save(user);
@@ -97,6 +99,8 @@ public class AuthService {
     }
 
     private void log(Long userId, String action) {
+        if (userId == null)
+            return;
         AuditLog l = new AuditLog();
         l.setUserId(userId);
         l.setAction(action);
@@ -109,18 +113,20 @@ public class AuthService {
     }
 
     public Optional<User> getUserById(Long id) {
-        return userRepo.findById(id);
+        return id == null ? Optional.empty() : userRepo.findById(id);
     }
 
     public Optional<User> getUserByEmail(String email) {
-        return userRepo.findByEmail(email);
+        return email == null ? Optional.empty() : userRepo.findByEmail(email);
     }
 
     public List<User> getUsersByRole(String role) {
-        return userRepo.findByRole(role);
+        return role == null ? List.of() : userRepo.findByRole(role);
     }
 
     public User updateUser(Long id, User updated) {
+        if (id == null)
+            throw new RuntimeException("Not found");
         User user = userRepo.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
         if (updated.getName() != null)
             user.setName(updated.getName());
@@ -132,13 +138,15 @@ public class AuthService {
     }
 
     public void deleteUser(Long id) {
+        if (id == null)
+            throw new RuntimeException("User not found");
         User user = userRepo.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
         user.setAccountStatus("DELETED");
         userRepo.save(user);
     }
 
     public List<AuditLog> getAuditLogs(Long userId) {
-        return auditRepo.findByUserIdOrderByActionTimeDesc(userId);
+        return userId == null ? List.of() : auditRepo.findByUserIdOrderByActionTimeDesc(userId);
     }
 
     /**
@@ -146,6 +154,8 @@ public class AuthService {
      * Tiers: BRONZE (0+), SILVER (5000+), GOLD (10000+), PLATINUM (20000+)
      */
     public User addStarPoints(Long userId, Integer points) {
+        if (userId == null)
+            throw new RuntimeException("User not found");
         User user = userRepo.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         int current = user.getStarPoints() == null ? 0 : user.getStarPoints();

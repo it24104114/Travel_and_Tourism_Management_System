@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Optional;
 
 @Service
-@SuppressWarnings("null")
 public class BookingService {
 
     @Autowired
@@ -29,18 +28,20 @@ public class BookingService {
     }
 
     public Optional<Booking> getBookingById(Long id) {
-        return bookingRepo.findById(id);
+        return id == null ? Optional.empty() : bookingRepo.findById(id);
     }
 
     public List<Booking> getBookingsByUser(Long userId) {
-        return bookingRepo.findByUserId(userId);
+        return userId == null ? List.of() : bookingRepo.findByUserId(userId);
     }
 
     public List<Booking> getBookingsByStatus(String status) {
-        return bookingRepo.findByStatus(status);
+        return status == null ? List.of() : bookingRepo.findByStatus(status);
     }
 
     public Booking createBooking(Booking booking) {
+        if (booking == null)
+            throw new RuntimeException("Booking cannot be null");
         booking.setStatus("PENDING");
         Booking saved = bookingRepo.save(booking);
         recordStatusChange(saved.getBookingId(), null, "PENDING");
@@ -48,6 +49,8 @@ public class BookingService {
     }
 
     public Booking updateBookingStatus(Long id, String newStatus) {
+        if (id == null)
+            throw new RuntimeException("Booking not found");
         Booking booking = bookingRepo.findById(id)
                 .orElseThrow(() -> new RuntimeException("Booking not found"));
         String old = booking.getStatus();
@@ -58,7 +61,9 @@ public class BookingService {
     }
 
     public void deleteBooking(Long id) {
-        bookingRepo.deleteById(id);
+        if (id != null) {
+            bookingRepo.deleteById(id);
+        }
     }
 
     // ── Trip CRUD ──
@@ -67,19 +72,22 @@ public class BookingService {
     }
 
     public Optional<Trip> getTripById(Long id) {
-        return tripRepo.findById(id);
+        return id == null ? Optional.empty() : tripRepo.findById(id);
     }
 
     public List<Trip> getTripsByCategory(String category) {
-        return tripRepo.findByCategory(category);
+        return category == null ? List.of() : tripRepo.findByCategory(category);
     }
 
     public Trip saveTrip(Trip trip) {
+        if (trip == null)
+            throw new RuntimeException("Trip cannot be null");
         return tripRepo.save(trip);
     }
 
     public void deleteTrip(Long id) {
-        tripRepo.deleteById(id);
+        if (id != null)
+            tripRepo.deleteById(id);
     }
 
     // ── Category CRUD ──
@@ -88,16 +96,19 @@ public class BookingService {
     }
 
     public TripCategory saveCategory(TripCategory cat) {
+        if (cat == null)
+            throw new RuntimeException("Category cannot be null");
         return categoryRepo.save(cat);
     }
 
     public void deleteCategory(Long id) {
-        categoryRepo.deleteById(id);
+        if (id != null)
+            categoryRepo.deleteById(id);
     }
 
     // ── Schedule CRUD ──
     public List<TripSchedule> getSchedulesByTrip(Long tripId) {
-        return scheduleRepo.findByTripId(tripId);
+        return tripId == null ? List.of() : scheduleRepo.findByTripId(tripId);
     }
 
     public List<TripSchedule> getAllSchedules() {
@@ -105,11 +116,14 @@ public class BookingService {
     }
 
     public TripSchedule saveSchedule(TripSchedule s) {
+        if (s == null)
+            throw new RuntimeException("Schedule cannot be null");
         return scheduleRepo.save(s);
     }
 
     public void deleteSchedule(Long id) {
-        scheduleRepo.deleteById(id);
+        if (id != null)
+            scheduleRepo.deleteById(id);
     }
 
     // ── Status History ──

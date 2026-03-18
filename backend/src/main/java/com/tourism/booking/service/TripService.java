@@ -8,7 +8,6 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 @Service
-@SuppressWarnings("null")
 public class TripService {
 
     @Autowired
@@ -19,14 +18,17 @@ public class TripService {
     }
 
     public Trip getTripById(Long id) {
-        return repository.findById(id).orElse(null);
+        return id == null ? null : repository.findById(id).orElse(null);
     }
 
     public Trip saveTrip(Trip trip) {
+        if (trip == null)
+            throw new RuntimeException("Trip cannot be null");
         return repository.save(trip);
     }
 
     public void deleteTrip(Long id) {
-        repository.deleteById(id);
+        if (id != null)
+            repository.deleteById(id);
     }
 }

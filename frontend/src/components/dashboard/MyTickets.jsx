@@ -55,9 +55,33 @@ function MyTickets() {
               <strong>Category:</strong> {ticket.category || "Not specified"}
               </p>
 
-              <p style={{ marginBottom: "6px" }}>
-                <strong>Status:</strong> {ticket.status}
-              </p>
+              
+              <div style={{ marginBottom: "10px" }}>
+                <strong>Status: </strong>
+                <span
+                    style={{
+                            display: "inline-block",
+                            padding: "4px 10px",
+                            borderRadius: "999px",
+                            fontSize: "12px",
+                            fontWeight: "600",
+                            backgroundColor:
+                            ticket.status === "RESOLVED"
+                         ? "#dcfce7"
+                         : ticket.status === "IN_PROGRESS"
+                         ? "#fef3c7"
+                         : "#fee2e2",
+                     color:
+                        ticket.status === "RESOLVED"
+                      ? "#166534"
+                      : ticket.status === "IN_PROGRESS"
+                      ? "#92400e"
+                      : "#991b1b",
+                   }}
+            >
+              {ticket.status}
+            </span>
+            </div>
 
               {ticket.adminResponse ? (
                 <p style={{ marginBottom: "6px" }}>

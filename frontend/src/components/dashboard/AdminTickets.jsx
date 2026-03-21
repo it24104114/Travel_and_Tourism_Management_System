@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 function AdminTickets() {
   const [tickets, setTickets] = useState([]);
   const [responseInputs, setResponseInputs] = useState({});
+  const [filter, setFilter] = useState("ALL");
 
   const fetchTickets = async () => {
     try {
@@ -49,6 +50,24 @@ function AdminTickets() {
     <div>
       <div className="panel-header">
         <h2 className="panel-title">Manage Support Tickets</h2>
+
+        <div style={{ marginBottom: "15px" }}>
+  <button onClick={() => setFilter("ALL")} style={{ marginRight: 8 }}>
+    All
+  </button>
+
+  <button onClick={() => setFilter("OPEN")} style={{ marginRight: 8 }}>
+    Open
+  </button>
+
+  <button onClick={() => setFilter("IN_PROGRESS")} style={{ marginRight: 8 }}>
+    In Progress
+  </button>
+
+  <button onClick={() => setFilter("RESOLVED")}>
+    Resolved
+  </button>
+  </div>
       </div>
 
       <div
@@ -62,7 +81,13 @@ function AdminTickets() {
         {tickets.length === 0 ? (
           <p>No tickets found.</p>
         ) : (
-          tickets.map((ticket) => (
+
+          tickets
+             .filter((ticket) => {
+             if (filter === "ALL") return true;
+             return ticket.status === filter;
+           })
+          .map((ticket) => (
             <div
               key={ticket.ticketId}
               style={{
@@ -76,7 +101,32 @@ function AdminTickets() {
               <p style={{ margin: "0 0 8px 0" }}>{ticket.description}</p>
               <p><strong>User ID:</strong> {ticket.userId}</p>
               <p><strong>Category:</strong> {ticket.category || "Not specified"}</p>
-              <p><strong>Status:</strong> {ticket.status}</p>
+                <p>
+                  <strong>Status:</strong>{" "}
+                  <span
+                       style={{
+                       display: "inline-block",
+                       padding: "4px 10px",
+                       borderRadius: "999px",
+                       fontSize: "12px",
+                       fontWeight: "600",
+                       backgroundColor:
+                       ticket.status === "RESOLVED"
+                       ? "#dcfce7"
+                      : ticket.status === "IN_PROGRESS"
+                       ? "#fef3c7"
+                       : "#fee2e2",
+                   color:
+                       ticket.status === "RESOLVED"
+                       ? "#166534"
+                       : ticket.status === "IN_PROGRESS"
+                       ? "#92400e"
+                       : "#991b1b",
+                   }}
+                  >
+                     {ticket.status}
+                 </span>
+              </p>
 
               {ticket.adminResponse && (
                 <p><strong>Admin Response:</strong> {ticket.adminResponse}</p>

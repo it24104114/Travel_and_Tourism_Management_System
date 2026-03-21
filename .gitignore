@@ -1,0 +1,20 @@
+# ===== Java / Spring Boot =====
+backend/target/
+target/
+*.class
+*.jar
+
+# ===== Config =====
+application.properties
+application.yml
+.env
+
+# ===== Node =====
+node_modules/
+
+# ===== Logs =====
+*.log
+
+# ===== IDE =====
+.vscode/
+.idea/

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import '../../pages/public/CheckoutPage.css'; // Reuse existing CSS, just drop the global layout wrappers
+import { generateAndDownloadReceipt } from '../../utils/receiptGenerator';
 
 const HOTELS_DATA = {
     '101': { name: 'Hotel Sigiriya', price: 120, location: 'Sigiriya' },
@@ -18,12 +19,13 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
     const [isProcessing, setIsProcessing] = useState(false);
     const [cardDetails, setCardDetails] = useState({ name: '', number: '', expiry: '', cvc: '' });
     const [enteredCvv, setEnteredCvv] = useState('');
-    const [ssn, setSsn] = useState('');
     const [errors, setErrors] = useState({});
 
     // Pricing dependencies
     const [userTier, setUserTier] = useState('BRONZE');
+    const [pointsBalance, setPointsBalance] = useState(0);
     const [offers, setOffers] = useState([]);
+    const [usePoints, setUsePoints] = useState(false);
 
     useEffect(() => {
         const userId = localStorage.getItem('userId');
@@ -50,7 +52,10 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
             // Fetch User Tier
             fetch(`http://localhost:8081/api/auth/users/${userId}/tier`)
                 .then(res => res.json())
-                .then(data => setUserTier(data.memberTier || 'BRONZE'))
+                .then(data => {
+                    setUserTier(data.memberTier || 'BRONZE');
+                    setPointsBalance(data.starPoints || 0);
+                })
                 .catch(err => console.error("Failed to fetch user tier:", err));
 
             // Fetch Rate Adjustments (Offers)
@@ -87,7 +92,14 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
     const discountAmount = activeDiscount ? Math.round(subtotal * (activeDiscount.discountPercentage / 100) * 100) / 100 : 0;
     const TOTAL = subtotal + TAXES_AND_FEES - discountAmount;
 
+    // Platinum Point Redemption Logic
+    const requiredPoints = Math.ceil(TOTAL * 0.5); // Dynamic calculation based on total amount
+    const minBalanceRequired = 20000 + requiredPoints; // Must maintain 20k points for Platinum
+    const FINAL_TOTAL = usePoints ? 0 : TOTAL;
+
     const validateCheckoutForm = () => {
+        if (usePoints) return true;
+
         const newErrors = {};
 
         if (paymentMethod === 'card') {
@@ -127,10 +139,6 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                     }
                 }
             }
-        } else if (paymentMethod === 'paylater') {
-            if (!/^\d{4}$/.test(ssn)) {
-                newErrors.ssn = "Must be exactly 4 digits";
-            }
         }
 
         setErrors(newErrors);
@@ -144,21 +152,40 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
 
         try {
             const userId = localStorage.getItem('userId');
-            if (!userId) {
+            const token = localStorage.getItem('token');
+            if (!userId || !token) {
                 alert("You must be logged in to complete checkout.");
                 setIsProcessing(false);
                 return;
             }
 
+            if (usePoints) {
+                if (pointsBalance < minBalanceRequired) {
+                    alert('You do not have enough Star Points to safely cover this booking without dropping below Platinum status (20,000 pts).');
+                    setIsProcessing(false);
+                    return;
+                }
+                const redeemRes = await fetch(`http://localhost:8081/api/auth/users/${userId}/redeem`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ points: requiredPoints })
+                });
+                if (!redeemRes.ok) {
+                    const errData = await redeemRes.json().catch(() => ({}));
+                    alert(`Failed to redeem points: ${errData.error || 'Unknown error'}`);
+                    setIsProcessing(false);
+                    return;
+                }
+            }
+
             const payload = {
                 userId: parseInt(userId, 10),
-                amount: TOTAL,
-                paymentMethod: paymentMethod.toUpperCase(),
+                amount: FINAL_TOTAL,
+                paymentMethod: usePoints ? 'STAR_POINTS' : paymentMethod.toUpperCase(),
                 bookingId: null,
                 packageId: null // mock dashboard hotels violate db foreign keys
             };
 
-            const token = localStorage.getItem('token');
             const res = await fetch(`http://localhost:8081/api/pricing/payments/process`, {
                 method: 'POST',
                 headers: {
@@ -169,7 +196,7 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
             });
 
             if (res.ok) {
-                if (paymentMethod === 'card' && selectedCardId === 'new') {
+                if (!usePoints && paymentMethod === 'card' && selectedCardId === 'new') {
                     let type = 'Visa';
                     let color = '#1A1F71';
                     if (cardDetails.number.startsWith('5')) { type = 'Mastercard'; color = '#EB001B'; }
@@ -194,6 +221,20 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                         body: JSON.stringify(newCardObj)
                     }).catch(e => console.error("Failed to save card", e));
                 }
+
+                // Generate and download the receipt
+                generateAndDownloadReceipt({
+                    description: `Booking: ${hotel.name} (${NIGHTS} Nights)`,
+                    amount: FINAL_TOTAL,
+                    method: usePoints ? 'Star Points' : 'Credit / Debit',
+                    status: 'Completed',
+                    subItems: [
+                        { label: `${hotel.name} (${NIGHTS} Nights)`, amount: subtotal },
+                        activeDiscount ? { label: `Discount: ${activeDiscount.offerName}`, amount: -discountAmount } : null,
+                        { label: 'Taxes & Fees', amount: TAXES_AND_FEES },
+                        usePoints ? { label: 'Star Points Redeemed', amount: -(subtotal + TAXES_AND_FEES - discountAmount) } : null
+                    ].filter(Boolean)
+                });
 
                 alert(`Payment successful! Your trip to ${hotel.name} is booked. Star Points and Coins have been added to your profile!`);
                 onCheckoutComplete();
@@ -244,33 +285,8 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                         <h2 style={{ marginBottom: '20px', color: 'var(--primary, #0f766e)', fontSize: '1.5rem' }}>Payment Details</h2>
                         <form onSubmit={handleCheckout}>
 
-                            {/* Payment Method Selector */}
-                            <div className="payment-methods" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '15px' }}>
-                                <label className={`payment-method-card ${paymentMethod === 'card' ? 'active' : ''}`} style={{ margin: 0 }}>
-                                    <input type="radio" name="payment" value="card" checked={paymentMethod === 'card'} onChange={() => setPaymentMethod('card')} />
-                                    <div className="method-info">
-                                        <span className="icon">💳</span>
-                                        <span>Credit / Debit</span>
-                                    </div>
-                                </label>
-                                <label className={`payment-method-card ${paymentMethod === 'wallet' ? 'active' : ''}`} style={{ margin: 0 }}>
-                                    <input type="radio" name="payment" value="wallet" checked={paymentMethod === 'wallet'} onChange={() => setPaymentMethod('wallet')} />
-                                    <div className="method-info">
-                                        <span className="icon">📱</span>
-                                        <span>Digital Wallet</span>
-                                    </div>
-                                </label>
-                                <label className={`payment-method-card ${paymentMethod === 'paylater' ? 'active' : ''}`} style={{ margin: 0 }}>
-                                    <input type="radio" name="payment" value="paylater" checked={paymentMethod === 'paylater'} onChange={() => setPaymentMethod('paylater')} />
-                                    <div className="method-info">
-                                        <span className="icon">⏳</span>
-                                        <span>Pay Later</span>
-                                    </div>
-                                </label>
-                            </div>
-
-                            {/* Dynamic Fields based on selection */}
-                            <div className="payment-details-form" style={{ marginTop: '30px' }}>
+                            {/* Payment Fields */}
+                            <div className="payment-details-form" style={{ marginTop: '10px' }}>
                                 {paymentMethod === 'card' && (
                                     <div className="card-fields">
                                         {loadingCards ? (
@@ -362,26 +378,6 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                                         )}
                                     </div>
                                 )}
-                                {paymentMethod === 'wallet' && (
-                                    <div className="wallet-fields" style={{ textAlign: 'center', padding: '30px 0' }}>
-                                        <p style={{ marginBottom: '15px', color: '#64748b' }}>Scan QR code or click below to authorize via your Digital Wallet.</p>
-                                        <div style={{ width: '150px', height: '150px', background: '#f1f5f9', margin: '0 auto 20px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px dashed #cbd5e1' }}>
-                                            [ QR Code ]
-                                        </div>
-                                        <button type="button" className="btn btn-outline">Authorize Wallet</button>
-                                    </div>
-                                )}
-                                {paymentMethod === 'paylater' && (
-                                    <div className="paylater-fields" style={{ padding: '20px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                                        <h4 style={{ marginBottom: '10px', color: '#0f172a' }}>Pay in 4 interest-free installments</h4>
-                                        <p style={{ color: '#64748b', marginBottom: '15px' }}>First payment of ${(TOTAL / 4).toFixed(2)} due today.</p>
-                                        <div className="form-group">
-                                            <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Social Security Number (Last 4 digits)</label>
-                                            <input type="password" placeholder="••••" maxLength="4" value={ssn} onChange={e => { setSsn(e.target.value); setErrors({ ...errors, ssn: '' }) }} style={{ width: '100%', padding: '12px', border: errors.ssn ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
-                                            {errors.ssn && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.ssn}</span>}
-                                        </div>
-                                    </div>
-                                )}
                             </div>
 
                             <button
@@ -406,8 +402,14 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                                 onMouseEnter={(e) => { if (!isProcessing) e.currentTarget.style.transform = 'translateY(-2px)' }}
                                 onMouseLeave={(e) => { if (!isProcessing) e.currentTarget.style.transform = 'translateY(0)' }}
                             >
-                                {isProcessing ? 'Processing Payment...' : `Confirm & Pay $${TOTAL.toFixed(2)}`}
+                                {isProcessing ? 'Processing Payment...' : (usePoints ? `Pay with Points & Complete` : `Confirm & Pay $${FINAL_TOTAL.toFixed(2)}`)}
                             </button>
+
+                            {!usePoints && (
+                                <div style={{ textAlign: 'center', marginTop: '15px', fontSize: '0.85rem', color: '#64748b' }}>
+                                    ✨ You will earn <strong>{Math.floor(FINAL_TOTAL / 5)} Star Points</strong> on this booking!
+                                </div>
+                            )}
                         </form>
                     </div>
 
@@ -440,10 +442,49 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                                 </div>
                             </div>
 
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                                 <span style={{ fontSize: '1.2rem', fontWeight: 'bold', color: '#0f172a' }}>Total</span>
-                                <span style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>${TOTAL.toFixed(2)}</span>
+                                <span style={{ fontSize: '1.5rem', fontWeight: 'bold', color: usePoints ? '#94a3b8' : 'var(--primary-color)', textDecoration: usePoints ? 'line-through' : 'none' }}>${TOTAL.toFixed(2)}</span>
                             </div>
+
+                            {userTier === 'PLATINUM' && (
+                                <div style={{ marginBottom: '25px', padding: '15px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                                    <h4 style={{ margin: '0 0 10px 0', display: 'flex', alignItems: 'center', color: '#0f172a', fontSize: '0.95rem' }}>
+                                        <span style={{ marginRight: '8px' }}>💎</span> Platinum Benefit
+                                    </h4>
+                                    <p style={{ margin: '0 0 15px 0', fontSize: '0.85rem', color: '#64748b' }}>
+                                        Cover this booking entirely with Star Points. You need <strong>{requiredPoints.toLocaleString()}</strong> pts.<br />
+                                        <span style={{ fontSize: '0.8rem', color: pointsBalance < minBalanceRequired ? '#ef4444' : '#64748b' }}>
+                                            Minimum balance required: <strong>{minBalanceRequired.toLocaleString()}</strong> pts<br />
+                                            Your balance: {pointsBalance.toLocaleString()} pts
+                                        </span>
+                                    </p>
+
+                                    <label style={{ display: 'flex', alignItems: 'center', cursor: pointsBalance < minBalanceRequired ? 'not-allowed' : 'pointer', opacity: pointsBalance < minBalanceRequired ? 0.6 : 1 }}>
+                                        <input
+                                            type="checkbox"
+                                            checked={usePoints}
+                                            onChange={(e) => {
+                                                if (pointsBalance < minBalanceRequired) {
+                                                    alert('You do not have enough Star Points to safely cover this booking without dropping below Platinum status (20,000 pts).');
+                                                    return;
+                                                }
+                                                setUsePoints(e.target.checked);
+                                            }}
+                                            style={{ marginRight: '10px', width: '16px', height: '16px', accentColor: 'var(--primary-color)' }}
+                                            disabled={pointsBalance < minBalanceRequired}
+                                        />
+                                        <span style={{ fontSize: '0.9rem', fontWeight: '500', color: '#0f172a' }}>Pay with Points</span>
+                                    </label>
+                                </div>
+                            )}
+
+                            {usePoints && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px', padding: '10px 0', borderTop: '1px solid #e2e8f0' }}>
+                                    <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#0f172a' }}>Final Charge</span>
+                                    <span style={{ fontSize: '1.3rem', fontWeight: 'bold', color: '#059669' }}>$0.00</span>
+                                </div>
+                            )}
 
                             <div style={{ textAlign: 'center', color: '#047857', fontSize: '0.85rem', fontWeight: '600', padding: '12px', background: '#ecfdf5', borderRadius: '8px', border: '1px solid #a7f3d0' }}>
                                 🔒 Secure 256-bit Encrypted Checkout

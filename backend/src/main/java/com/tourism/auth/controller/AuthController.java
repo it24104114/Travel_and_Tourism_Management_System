@@ -118,6 +118,19 @@ public class AuthController {
         }
     }
 
+    @PostMapping("/users/{userId}/redeem")
+    public ResponseEntity<?> redeemPoints(@PathVariable Long userId, @RequestBody Map<String, Integer> body) {
+        try {
+            Integer points = body.get("points");
+            if (points == null || points <= 0) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Points must be a positive integer"));
+            }
+            return ResponseEntity.ok(authService.redeemStarPoints(userId, points));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @GetMapping("/users/{userId}/tier")
     public ResponseEntity<?> getUserTier(@PathVariable Long userId) {
         return authService.getUserById(userId)

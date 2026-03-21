@@ -88,12 +88,12 @@ const RewardsPanel = () => {
             <div style={{ background: currentTier.color, color: 'white', borderRadius: '12px', padding: '30px', marginBottom: '30px', position: 'relative', overflow: 'hidden', transition: 'background 0.5s ease' }}>
                 <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div style={{ flex: 1 }}>
-                        <h3 style={{ fontSize: '2rem', marginBottom: '5px' }}>{currentTier.name} Member</h3>
-                        <p style={{ opacity: 0.9 }}>Enjoy exclusive perks and discounts on travel.</p>
+                        <h3 style={{ fontSize: '2rem', marginBottom: '5px', color: '#ffffff' }}>{currentTier.name} Member</h3>
+                        <p style={{ opacity: 0.9, color: '#ffffff', margin: 0 }}>Enjoy exclusive perks and discounts on travel.</p>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '3rem', fontWeight: 'bold' }}>{points.toLocaleString()}</span>
-                        <div style={{ fontSize: '0.9rem', opacity: 0.9 }}>Available Points</div>
+                        <span style={{ fontSize: '3rem', fontWeight: 'bold', color: '#ffffff' }}>{points.toLocaleString()}</span>
+                        <div style={{ fontSize: '0.9rem', opacity: 0.9, color: '#ffffff' }}>Available Points</div>
                     </div>
                 </div>
 
@@ -101,7 +101,7 @@ const RewardsPanel = () => {
                 <div style={{ marginTop: '30px', position: 'relative', zIndex: 1 }}>
                     {nextTier ? (
                         <>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.9rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.9rem', color: '#ffffff' }}>
                                 <span>Current: {currentTier.name}</span>
                                 <span>{pointsToNext.toLocaleString()} points to {nextTier.name}</span>
                             </div>
@@ -110,7 +110,7 @@ const RewardsPanel = () => {
                             </div>
                         </>
                     ) : (
-                        <div style={{ fontSize: '1rem', fontWeight: '600' }}>
+                        <div style={{ fontSize: '1rem', fontWeight: '600', color: '#ffffff' }}>
                             🎉 You have reached the highest tier! Check back for new rewards.
                         </div>
                     )}

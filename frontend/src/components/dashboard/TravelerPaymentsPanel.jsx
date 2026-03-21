@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { generateAndDownloadReceipt } from '../../utils/receiptGenerator';
 
 const TravelerPaymentsPanel = () => {
     const [cards, setCards] = useState([]);
@@ -21,9 +22,12 @@ const TravelerPaymentsPanel = () => {
                     // Map the backend data to display format
                     const mapped = data.map(p => ({
                         id: p.paymentId,
+                        bookingId: p.bookingId,
+                        packageId: p.packageId,
                         date: new Date(p.transactionDate).toISOString().split('T')[0],
                         description: p.packageId ? `Package Booking #${p.bookingId || p.packageId}` : 'Hotel/Service Booking',
                         amount: p.amount,
+                        method: p.paymentMethod === 'STAR_POINTS' ? 'Star Points' : 'Credit / Debit',
                         status: p.paymentStatus === 'COMPLETED' ? 'Completed' : p.paymentStatus
                     }));
                     // sort by date descending
@@ -170,6 +174,53 @@ const TravelerPaymentsPanel = () => {
         } catch (err) {
             console.error("Error adding card", err);
         }
+    };
+
+    const handleDownloadReceipt = async (txn) => {
+        const token = localStorage.getItem('token');
+        let detailedDescription = txn.description;
+        let subItems = [];
+
+        try {
+            if (txn.packageId) {
+                const res = await fetch(`http://localhost:8081/api/pricing/packages/${txn.packageId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    const pkgData = await res.json();
+                    detailedDescription = `Package: ${pkgData.packageName || 'Exclusive Tour'}`;
+                    subItems.push({ label: detailedDescription, amount: txn.amount });
+                }
+            } else if (txn.bookingId) {
+                const res = await fetch(`http://localhost:8081/api/bookings/${txn.bookingId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    const bookingData = await res.json();
+                    const pax = bookingData.numberOfPeople ? `${bookingData.numberOfPeople} Guests` : 'Service';
+                    detailedDescription = `Hotel/Service Booking #${txn.bookingId}`;
+                    const estTaxes = parseFloat((txn.amount * 0.15).toFixed(2));
+                    const estBase = parseFloat((txn.amount - estTaxes).toFixed(2));
+                    subItems.push({ label: `Booking Fare (${pax})`, amount: estBase });
+                    subItems.push({ label: 'Taxes & Fees', amount: estTaxes });
+                }
+            }
+        } catch (e) {
+            console.error("Failed to fetch receipt details", e);
+        }
+
+        // Use the actual payment method from the backend
+        const paymentMode = txn.method || 'Credit / Debit';
+
+        generateAndDownloadReceipt({
+            id: txn.id,
+            date: txn.date,
+            description: detailedDescription,
+            amount: txn.amount,
+            status: txn.status,
+            method: paymentMode,
+            subItems: subItems.length > 0 ? subItems : null
+        });
     };
 
     return (
@@ -343,13 +394,14 @@ const TravelerPaymentsPanel = () => {
                                 <th style={{ padding: '16px 24px', fontWeight: '600', color: '#475569', fontSize: '0.9rem' }}>Description</th>
                                 <th style={{ padding: '16px 24px', fontWeight: '600', color: '#475569', fontSize: '0.9rem' }}>Amount</th>
                                 <th style={{ padding: '16px 24px', fontWeight: '600', color: '#475569', fontSize: '0.9rem' }}>Status</th>
+                                <th style={{ padding: '16px 24px', fontWeight: '600', color: '#475569', fontSize: '0.9rem' }}>Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             {loadingTxns ? (
-                                <tr><td colSpan="4" style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Loading transactions...</td></tr>
+                                <tr><td colSpan="5" style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Loading transactions...</td></tr>
                             ) : transactions.length === 0 ? (
-                                <tr><td colSpan="4" style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>No transaction history found.</td></tr>
+                                <tr><td colSpan="5" style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>No transaction history found.</td></tr>
                             ) : transactions.map((txn, idx) => (
                                 <tr key={txn.id} style={{ borderBottom: idx === transactions.length - 1 ? 'none' : '1px solid #f1f5f9' }}>
                                     <td style={{ padding: '16px 24px', color: '#64748b', fontSize: '0.95rem' }}>{txn.date}</td>
@@ -368,6 +420,29 @@ const TravelerPaymentsPanel = () => {
                                         }}>
                                             {txn.status}
                                         </span>
+                                    </td>
+                                    <td style={{ padding: '16px 24px' }}>
+                                        <button
+                                            onClick={() => handleDownloadReceipt(txn)}
+                                            style={{
+                                                background: 'transparent',
+                                                border: '1px solid #cbd5e1',
+                                                padding: '6px 12px',
+                                                borderRadius: '6px',
+                                                cursor: 'pointer',
+                                                fontSize: '0.8rem',
+                                                color: '#0f766e',
+                                                fontWeight: '600',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '6px',
+                                                transition: 'background 0.2s'
+                                            }}
+                                            onMouseEnter={(e) => e.currentTarget.style.background = '#f1f5f9'}
+                                            onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                                        >
+                                            <span style={{ fontSize: '1rem' }}>📄</span> Download
+                                        </button>
                                     </td>
                                 </tr>
                             ))}

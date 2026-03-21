@@ -161,7 +161,32 @@ public class AuthService {
         int current = user.getStarPoints() == null ? 0 : user.getStarPoints();
         int updated = current + points;
         user.setStarPoints(updated);
-        user.setMemberTier(calculateTier(updated));
+
+        // Calculate new tier but prevent downgrades
+        String newTier = calculateTier(updated);
+        if (getTierWeight(newTier) > getTierWeight(user.getMemberTier())) {
+            user.setMemberTier(newTier);
+        }
+
+        return userRepo.save(user);
+    }
+
+    /**
+     * Deducts points from a user for redemptions without downgrading their lifetime
+     * status.
+     */
+    public User redeemStarPoints(Long userId, Integer points) {
+        if (userId == null)
+            throw new RuntimeException("User not found");
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        int current = user.getStarPoints() == null ? 0 : user.getStarPoints();
+        if (current < points) {
+            throw new RuntimeException("Not enough star points for redemption.");
+        }
+        user.setStarPoints(current - points);
+        // We explicitly DO NOT recalculate the tier to prevent downgrading PLATINUM
+        // members
         return userRepo.save(user);
     }
 
@@ -173,5 +198,15 @@ public class AuthService {
         if (points >= 5000)
             return "SILVER";
         return "BRONZE";
+    }
+
+    private int getTierWeight(String tier) {
+        if ("PLATINUM".equals(tier))
+            return 4;
+        if ("GOLD".equals(tier))
+            return 3;
+        if ("SILVER".equals(tier))
+            return 2;
+        return 1; // BRONZE
     }
 }

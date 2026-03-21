@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import './Dashboard.css';
 import { useNavigate } from 'react-router-dom';
 import MyProfile from '../../components/dashboard/MyProfile';
-import RidesServicesPanel from '../../components/dashboard/RidesServicesPanel';
+import GuideServicesPanel from '../../components/dashboard/GuideServicesPanel';
 import FinanceManagementPanel from '../../components/dashboard/FinanceManagementPanel';
 
 function useScrollReveal() {
@@ -23,10 +23,10 @@ function useScrollReveal() {
     return ref;
 }
 
-const ProviderDashboard = () => {
+const Guidedashboard = () => {
     const pageRef = useScrollReveal();
     const navigate = useNavigate();
-    const [activeTab, setActiveTab] = useState('rides_services');
+    const [activeTab, setActiveTab] = useState('guide_services');
 
     const handleLogout = () => {
         navigate('/signin');
@@ -37,13 +37,13 @@ const ProviderDashboard = () => {
             <aside className="dashboard-sidebar">
                 <div className="sidebar-brand">
                     <h2>SriLanka<span>Travel</span></h2>
-                    <span className="badge">Provider</span>
+                    <span className="badge">Guide</span>
                 </div>
                 <ul className="sidebar-menu">
                     {[
-                        { id: 'rides_services', icon: '🚗', label: 'Rides & Services' },
-                        { id: 'earnings', icon: '💵', label: 'Earnings' },
-                        { id: 'profile', icon: '👤', label: 'Service Profile' },
+                        { id: 'guide_services', label: 'Guide Services' },                        { id: 'earnings', label: 'Earnings' },
+                        { id: 'earnings', label: 'Earnings' },
+                        { id: 'profile', label: 'Guide Profile' },
                     ].map(({ id, icon, label }) => (
                         <li key={id}>
                             <button className={activeTab === id ? 'active' : ''} onClick={() => setActiveTab(id)}>
@@ -62,16 +62,16 @@ const ProviderDashboard = () => {
             <main className="dashboard-main">
                 <header className="dashboard-topbar">
                     <div className="dashboard-topbar-left">
-                        <h1>Provider Dashboard</h1>
-                        <p>Manage your rides, tours, and availability.</p>
+                        <h1>Guide Dashboard</h1>
+                        <p>Manage your tours, guide services, availability, and earnings.</p>
                     </div>
-                    <div className="dashboard-avatar" title="Provider Profile">PR</div>
+                    <div className="dashboard-avatar" title="Guide Profile">PR</div>
                 </header>
 
                 <div className="dashboard-content reveal">
                     <section className="dashboard-panel">
 
-                        {activeTab === 'rides_services' && <RidesServicesPanel />}
+                        {activeTab === 'guide_services' && <GuideServicesPanel />}
 
 
                         {activeTab === 'earnings' && <FinanceManagementPanel />}
@@ -86,4 +86,4 @@ const ProviderDashboard = () => {
     );
 };
 
-export default ProviderDashboard;
+export default Guidedashboard;

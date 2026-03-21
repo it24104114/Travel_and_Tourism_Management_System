@@ -8,6 +8,7 @@ import GuidesManagementPanel from '../../components/dashboard/GuidesManagementPa
 import FinanceManagementPanel from '../../components/dashboard/FinanceManagementPanel';
 import TripBookingPanel from '../../components/dashboard/TripBookingPanel';
 import RidesServicesPanel from '../../components/dashboard/RidesServicesPanel';
+import AdminTickets from '../../components/dashboard/AdminTickets';
 
 function useScrollReveal() {
     const ref = useRef(null);
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
     { id: 'rides', icon: '🚗', label: 'Rides & Services' },
     { id: 'pricing', icon: '🏷️', label: 'Pricing Engine' },
     { id: 'profile', icon: '👤', label: 'Profile Settings' },
+    { id: 'tickets', icon: '🎫', label: 'Support Tickets' },
 ];
 
 const StatCard = ({ value, label, color = '#0d9488', icon }) => (
@@ -116,6 +118,7 @@ const AdminDashboard = () => {
                         {activeTab === 'rides' && <RidesServicesPanel />}
                         {activeTab === 'pricing' && <PricingEnginePanel />}
                         {activeTab === 'profile' && <MyProfile />}
+                        {activeTab === 'tickets' && <AdminTickets />}
 
                     </section>
                 </div>

@@ -1,4 +1,5 @@
 import { Routes, Route } from 'react-router-dom'
+
 // Pages
 import GuestHomePage from './pages/public/GuestHomePage'
 import DestinationsPage from './pages/public/DestinationsPage'
@@ -20,8 +21,11 @@ import HotelDetailsPage from './pages/public/HotelDetailsPage'
 // Dashboards
 import TravelerDashboard from './pages/dashboards/TravelerDashboard'
 import AdminDashboard from './pages/dashboards/AdminDashboard'
-import ProviderDashboard from './pages/dashboards/ProviderDashboard'
+import GuideDashboard from './pages/dashboards/GuideDashboard'
 import RiderDashboard from './pages/dashboards/RiderDashboard'
+
+import ProtectedRoute from './components/ProtectedRoute'
+
 
 // Layout
 import Navbar from './components/layout/Navbar'
@@ -47,11 +51,42 @@ const App = () => (
         <Route path="/update-password" element={<UpdatePasswordPage />} />
 
         {/* User Dashboards */}
-        <Route path="/dashboard/traveler" element={<TravelerDashboard />} />
-        <Route path="/dashboard/admin" element={<AdminDashboard />} />
-        <Route path="/dashboard/provider" element={<ProviderDashboard />} />
-        <Route path="/dashboard/rider" element={<RiderDashboard />} />
+        <Route
+           path="/dashboard/traveler"
+            element={
+           <ProtectedRoute allowedRoles={['TRAVELER']}>
+            <TravelerDashboard />
+        </ProtectedRoute>
+          }
+     />
+
+         <Route
+           path="/dashboard/admin"
+          element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+          <AdminDashboard />
+         </ProtectedRoute>
+        }
+    />
+
+    <Route
+    path="/dashboard/guide"
+    element={
+        <ProtectedRoute allowedRoles={['GUIDE']}>
+            <GuideDashboard />
+        </ProtectedRoute>
+           }
+        />
+
+     <Route
+    path="/dashboard/rider"
+    element={
+        <ProtectedRoute allowedRoles={['RIDER']}>
+            <RiderDashboard />
+        </ProtectedRoute>
+        }
+    />
     </Routes>
-)
+   )
 
 export default App

@@ -33,10 +33,10 @@ const LoginPage = () => {
             const roleRoutes = {
                 ADMIN: '/dashboard/admin',
                 TRAVELER: '/dashboard/traveler',
-                GUIDE: '/dashboard/traveler',
+                GUIDE: '/dashboard/guide',
                 RIDER: '/dashboard/rider',
-                SERVICE_PROVIDER: '/dashboard/provider',
             };
+            
             navigate(roleRoutes[data.role] || '/dashboard/traveler');
         } catch (err) {
             setError(err.message);

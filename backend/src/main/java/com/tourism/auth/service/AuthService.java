@@ -31,20 +31,63 @@ public class AuthService {
     private JwtUtil jwtUtil;
 
     public LoginResponse register(RegisterRequest req) {
+
+        validateName(req.getFullName());
+
+        if (req.getEmail() == null || !req.getEmail().matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+            throw new RuntimeException("Invalid email format");
+        }
+
         if (userRepo.existsByEmail(req.getEmail())) {
             throw new RuntimeException("Email already registered");
         }
+
+        validatePassword(req.getPassword());
+
+        String role = (req.getRole() != null && !req.getRole().isBlank()) ? req.getRole() : "TRAVELER";
+        validateRole(role);
+
         User user = new User();
         user.setEmail(req.getEmail());
         user.setPassword(passwordEncoder.encode(req.getPassword()));
         user.setName(req.getFullName());
-        user.setRole(req.getRole() != null ? req.getRole() : "TRAVELER");
+        user.setRole(role);
         user.setAccountStatus("ACTIVE");
         user = userRepo.save(user);
 
         log(user.getUserId(), "REGISTER");
         return buildToken(user);
     }
+    
+    //Admin can create user here
+    public User createUserByAdmin(User newUser) {
+    validateName(newUser.getName());
+
+    if (newUser.getEmail() == null || !newUser.getEmail().matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+        throw new RuntimeException("Invalid email format");
+    }
+
+    if (userRepo.existsByEmail(newUser.getEmail().trim())) {
+        throw new RuntimeException("Email already registered");
+    }
+
+    validatePassword(newUser.getPassword());
+    validateRole(newUser.getRole());
+
+    String status = (newUser.getAccountStatus() == null || newUser.getAccountStatus().isBlank())
+            ? "ACTIVE"
+            : newUser.getAccountStatus();
+    validateAccountStatus(status);
+
+    User user = new User();
+    user.setName(newUser.getName().trim());
+    user.setEmail(newUser.getEmail().trim());
+    user.setPassword(passwordEncoder.encode(newUser.getPassword()));
+    user.setRole(newUser.getRole());
+    user.setAccountStatus(status);
+
+    return userRepo.save(user);
+}
 
     public LoginResponse login(LoginRequest req) {
         User user = userRepo.findByEmail(req.getEmail())
@@ -123,19 +166,47 @@ public class AuthService {
     public List<User> getUsersByRole(String role) {
         return role == null ? List.of() : userRepo.findByRole(role);
     }
-
+  
+    //Admin can update and reject if empty name, bad email, duplicate email, or invalid role/status
     public User updateUser(Long id, User updated) {
-        if (id == null)
-            throw new RuntimeException("Not found");
-        User user = userRepo.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
-        if (updated.getName() != null)
-            user.setName(updated.getName());
-        if (updated.getAccountStatus() != null)
-            user.setAccountStatus(updated.getAccountStatus());
-        if (updated.getRole() != null)
-            user.setRole(updated.getRole());
-        return userRepo.save(user);
+    if (id == null) {
+        throw new RuntimeException("User not found");
     }
+
+    User user = userRepo.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
+
+    if (updated.getName() != null) {
+        validateName(updated.getName());
+        user.setName(updated.getName().trim());
+    }
+
+    if (updated.getEmail() != null) {
+        String email = updated.getEmail().trim();
+
+        if (!email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+            throw new RuntimeException("Invalid email format");
+        }
+
+        Optional<User> existing = userRepo.findByEmail(email);
+        if (existing.isPresent() && !existing.get().getUserId().equals(id)) {
+            throw new RuntimeException("Email already registered");
+        }
+
+        user.setEmail(email);
+    }
+
+    if (updated.getAccountStatus() != null) {
+        validateAccountStatus(updated.getAccountStatus());
+        user.setAccountStatus(updated.getAccountStatus());
+    }
+
+    if (updated.getRole() != null) {
+        validateRole(updated.getRole());
+        user.setRole(updated.getRole());
+    }
+
+    return userRepo.save(user);
+}
 
     public void deleteUser(Long id) {
         if (id == null)
@@ -174,4 +245,41 @@ public class AuthService {
             return "SILVER";
         return "BRONZE";
     }
+
+    //this is for backend validation, password strength for user registration
+    private void validatePassword(String password) {
+    if (password == null || password.length() < 8) {
+        throw new RuntimeException("Password must be at least 8 characters long");
+    }
+
+    if (!password.matches(".*[A-Za-z].*")) {
+        throw new RuntimeException("Password must contain at least one letter");
+    }
+
+    if (!password.matches(".*\\d.*")) {
+        throw new RuntimeException("Password must contain at least one number");
+    }
+}
+
+//this is for backend validation, for admin updating user role, account status, and full name
+private void validateRole(String role) {
+    List<String> allowedRoles = List.of("TRAVELER", "ADMIN", "GUIDE", "RIDER");
+    if (role == null || !allowedRoles.contains(role)) {
+        throw new RuntimeException("Invalid role");
+    }
+}
+
+private void validateAccountStatus(String status) {
+    List<String> allowedStatuses = List.of("ACTIVE", "INACTIVE", "SUSPENDED", "DELETED");
+    if (status == null || !allowedStatuses.contains(status)) {
+        throw new RuntimeException("Invalid account status");
+    }
+}
+
+private void validateName(String name) {
+    if (name == null || name.trim().isEmpty()) {
+        throw new RuntimeException("Full name is required");
+    }
+}
+
 }

@@ -68,6 +68,15 @@ public class AuthController {
     }
 
     /* ── User CRUD (Admin) ── */
+
+    @PostMapping("/users")
+public ResponseEntity<?> createUser(@RequestBody User user) {
+    try {
+        return ResponseEntity.ok(authService.createUserByAdmin(user));
+    } catch (Exception e) {
+        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+    }
+}
     @GetMapping("/users")
     public List<User> getAllUsers() {
         return authService.getAllUsers();

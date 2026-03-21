@@ -40,12 +40,12 @@ const RegisterPage = () => {
             localStorage.setItem('userName', data.fullName);
 
             const roleRoutes = {
-                ADMIN: '/dashboard/admin',
-                TRAVELER: '/dashboard/traveler',
-                GUIDE: '/dashboard/traveler',
-                RIDER: '/dashboard/rider',
-                SERVICE_PROVIDER: '/dashboard/provider',
-            };
+              ADMIN: '/dashboard/admin',
+              TRAVELER: '/dashboard/traveler',
+              GUIDE: '/dashboard/guide',
+              RIDER: '/dashboard/rider',
+        };
+
             navigate(roleRoutes[data.role] || '/dashboard/traveler');
         } catch (err) {
             setError(err.message);

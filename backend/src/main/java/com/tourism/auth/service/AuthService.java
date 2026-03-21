@@ -232,7 +232,32 @@ public class AuthService {
         int current = user.getStarPoints() == null ? 0 : user.getStarPoints();
         int updated = current + points;
         user.setStarPoints(updated);
-        user.setMemberTier(calculateTier(updated));
+
+        // Calculate new tier but prevent downgrades
+        String newTier = calculateTier(updated);
+        if (getTierWeight(newTier) > getTierWeight(user.getMemberTier())) {
+            user.setMemberTier(newTier);
+        }
+
+        return userRepo.save(user);
+    }
+
+    /**
+     * Deducts points from a user for redemptions without downgrading their lifetime
+     * status.
+     */
+    public User redeemStarPoints(Long userId, Integer points) {
+        if (userId == null)
+            throw new RuntimeException("User not found");
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        int current = user.getStarPoints() == null ? 0 : user.getStarPoints();
+        if (current < points) {
+            throw new RuntimeException("Not enough star points for redemption.");
+        }
+        user.setStarPoints(current - points);
+        // We explicitly DO NOT recalculate the tier to prevent downgrading PLATINUM
+        // members
         return userRepo.save(user);
     }
 
@@ -245,6 +270,23 @@ public class AuthService {
             return "SILVER";
         return "BRONZE";
     }
+
+    private int getTierWeight(String tier) {
+    if (tier == null) return 0;
+
+    switch (tier.toUpperCase()) {
+        case "BRONZE":
+            return 1;
+        case "SILVER":
+            return 2;
+        case "GOLD":
+            return 3;
+        case "PLATINUM":
+            return 4;
+        default:
+            return 0;
+    }
+}
 
     //this is for backend validation, password strength for user registration
     private void validatePassword(String password) {

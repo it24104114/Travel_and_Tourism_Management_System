@@ -189,4 +189,28 @@ public class PricingController {
         service.deleteTierOffer(id);
         return ResponseEntity.ok(Map.of("message", "Tier offer deleted"));
     }
+
+    // ── Saved Cards ──
+    @GetMapping("/saved-cards/user/{userId}")
+    public List<SavedCard> getSavedCards(@PathVariable Long userId) {
+        return service.getSavedCardsByUser(userId);
+    }
+
+    @PostMapping("/saved-cards")
+    public SavedCard addSavedCard(@RequestBody SavedCard card) {
+        return service.saveCard(card);
+    }
+
+    @DeleteMapping("/saved-cards/{id}")
+    public ResponseEntity<?> deleteSavedCard(@PathVariable Long id) {
+        service.deleteSavedCard(id);
+        return ResponseEntity.ok(Map.of("message", "Card removed"));
+    }
+
+    @PutMapping("/saved-cards/{id}/default")
+    public ResponseEntity<?> setCardDefault(@PathVariable Long id, @RequestBody Map<String, Long> body) {
+        Long userId = body.get("userId");
+        SavedCard updated = service.setCardAsDefault(id, userId);
+        return ResponseEntity.ok(updated);
+    }
 }

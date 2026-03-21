@@ -1,25 +1,59 @@
-import { useState } from 'react';
-
-// Mock Data for Saved Cards
-const MOCK_CARDS = [
-    { id: 'card_1', type: 'Visa', last4: '4242', expiry: '12/26', isDefault: true, brandColor: '#1A1F71', icon: '💳' },
-    { id: 'card_2', type: 'Mastercard', last4: '5578', expiry: '08/25', isDefault: false, brandColor: '#EB001B', icon: '💳' }
-];
-
-// Mock Data for Transaction History
-const MOCK_TRANSACTIONS = [
-    { id: 'txn_001', date: '2026-10-14', description: 'Aliya Resort & Spa - 5 Nights', amount: 845.00, status: 'Completed' },
-    { id: 'txn_002', date: '2026-06-22', description: '98 Acres Resort - 3 Nights', amount: 620.00, status: 'Completed' },
-    { id: 'txn_003', date: '2025-12-05', description: 'Paradise Beach Club - 4 Nights', amount: 510.50, status: 'Completed' },
-    { id: 'txn_004', date: '2025-08-18', description: 'Hotel Sigiriya - 2 Nights', amount: 280.00, status: 'Refunded' }
-];
+import { useState, useEffect } from 'react';
+import { generateAndDownloadReceipt } from '../../utils/receiptGenerator';
 
 const TravelerPaymentsPanel = () => {
-    const [cards, setCards] = useState(MOCK_CARDS);
-    const [transactions] = useState(MOCK_TRANSACTIONS);
+    const [cards, setCards] = useState([]);
+    const [transactions, setTransactions] = useState([]);
+    const [loadingTxns, setLoadingTxns] = useState(true);
+    const [loadingCards, setLoadingCards] = useState(true);
     const [isAddingCard, setIsAddingCard] = useState(false);
     const [newCard, setNewCard] = useState({ name: '', number: '', expiry: '', cvc: '' });
     const [errors, setErrors] = useState({});
+
+    useEffect(() => {
+        const userId = localStorage.getItem('userId');
+        const token = localStorage.getItem('token');
+        if (userId) {
+            fetch(`http://localhost:8081/api/pricing/payments/user/${userId}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            })
+                .then(res => res.json())
+                .then(data => {
+                    // Map the backend data to display format
+                    const mapped = data.map(p => ({
+                        id: p.paymentId,
+                        bookingId: p.bookingId,
+                        packageId: p.packageId,
+                        date: new Date(p.transactionDate).toISOString().split('T')[0],
+                        description: p.packageId ? `Package Booking #${p.bookingId || p.packageId}` : 'Hotel/Service Booking',
+                        amount: p.amount,
+                        method: p.paymentMethod === 'STAR_POINTS' ? 'Star Points' : 'Credit / Debit',
+                        status: p.paymentStatus === 'COMPLETED' ? 'Completed' : p.paymentStatus
+                    }));
+                    // sort by date descending
+                    mapped.sort((a, b) => new Date(b.date) - new Date(a.date));
+                    setTransactions(mapped);
+                    setLoadingTxns(false);
+                })
+                .catch(err => {
+                    console.error("Failed to fetch transactions:", err);
+                    setLoadingTxns(false);
+                });
+            // Fetch user's saved cards
+            fetch(`http://localhost:8081/api/pricing/saved-cards/user/${userId}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            })
+                .then(res => res.json())
+                .then(data => {
+                    setCards(data);
+                    setLoadingCards(false);
+                })
+                .catch(err => {
+                    console.error("Failed to fetch cards:", err);
+                    setLoadingCards(false);
+                });
+        }
+    }, []);
 
     const validateForm = () => {
         const newErrors = {};
@@ -53,43 +87,140 @@ const TravelerPaymentsPanel = () => {
         return Object.keys(newErrors).length === 0;
     };
 
-    const handleRemoveCard = (id) => {
-        if (window.confirm('Are you sure you want to remove this payment method?')) {
-            setCards(cards.filter(c => c.id !== id));
+    const fetchCards = async () => {
+        const userId = localStorage.getItem('userId');
+        const token = localStorage.getItem('token');
+        if (userId) {
+            try {
+                const res = await fetch(`http://localhost:8081/api/pricing/saved-cards/user/${userId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                setCards(data);
+            } catch (err) {
+                console.error("Failed to fetch cards:", err);
+            }
         }
     };
 
-    const handleSetDefault = (id) => {
-        setCards(cards.map(c => ({
-            ...c,
-            isDefault: c.id === id
-        })));
+    const handleRemoveCard = async (id) => {
+        if (window.confirm('Are you sure you want to remove this payment method?')) {
+            try {
+                const token = localStorage.getItem('token');
+                await fetch(`http://localhost:8081/api/pricing/saved-cards/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                fetchCards();
+            } catch (err) {
+                console.error("Error removing card", err);
+            }
+        }
     };
 
-    const handleAddCardSubmit = (e) => {
-        e.preventDefault();
+    const handleSetDefault = async (id) => {
+        try {
+            const token = localStorage.getItem('token');
+            const userId = localStorage.getItem('userId');
+            await fetch(`http://localhost:8081/api/pricing/saved-cards/${id}/default`, {
+                method: 'PUT',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ userId: parseInt(userId, 10) })
+            });
+            fetchCards();
+        } catch (err) {
+            console.error("Error setting default card", err);
+        }
+    };
 
+    const handleAddCardSubmit = async (e) => {
+        e.preventDefault();
         if (!validateForm()) return;
 
-        // Simple mock logic to determine card type and color based on first digit
         let type = 'Visa';
         let color = '#1A1F71';
         if (newCard.number.startsWith('5')) { type = 'Mastercard'; color = '#EB001B'; }
         else if (newCard.number.startsWith('3')) { type = 'Amex'; color = '#002663'; }
 
+        const userId = localStorage.getItem('userId');
+        const token = localStorage.getItem('token');
+
         const cardObj = {
-            id: `card_${Date.now()}`,
-            type: type,
-            last4: newCard.number.slice(-4) || '****',
-            expiry: newCard.expiry,
-            isDefault: cards.length === 0,
+            userId: parseInt(userId, 10),
+            cardName: newCard.name,
+            cardNumberLast4: newCard.number.slice(-4) || '****',
+            expiryDate: newCard.expiry,
+            cvv: newCard.cvc,
+            cardType: type,
             brandColor: color,
-            icon: '💳'
+            isDefault: cards.length === 0
         };
 
-        setCards([...cards, cardObj]);
-        setIsAddingCard(false);
-        setNewCard({ name: '', number: '', expiry: '', cvc: '' });
+        try {
+            await fetch(`http://localhost:8081/api/pricing/saved-cards`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(cardObj)
+            });
+            setIsAddingCard(false);
+            setNewCard({ name: '', number: '', expiry: '', cvc: '' });
+            fetchCards();
+        } catch (err) {
+            console.error("Error adding card", err);
+        }
+    };
+
+    const handleDownloadReceipt = async (txn) => {
+        const token = localStorage.getItem('token');
+        let detailedDescription = txn.description;
+        let subItems = [];
+
+        try {
+            if (txn.packageId) {
+                const res = await fetch(`http://localhost:8081/api/pricing/packages/${txn.packageId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    const pkgData = await res.json();
+                    detailedDescription = `Package: ${pkgData.packageName || 'Exclusive Tour'}`;
+                    subItems.push({ label: detailedDescription, amount: txn.amount });
+                }
+            } else if (txn.bookingId) {
+                const res = await fetch(`http://localhost:8081/api/bookings/${txn.bookingId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    const bookingData = await res.json();
+                    const pax = bookingData.numberOfPeople ? `${bookingData.numberOfPeople} Guests` : 'Service';
+                    detailedDescription = `Hotel/Service Booking #${txn.bookingId}`;
+                    const estTaxes = parseFloat((txn.amount * 0.15).toFixed(2));
+                    const estBase = parseFloat((txn.amount - estTaxes).toFixed(2));
+                    subItems.push({ label: `Booking Fare (${pax})`, amount: estBase });
+                    subItems.push({ label: 'Taxes & Fees', amount: estTaxes });
+                }
+            }
+        } catch (e) {
+            console.error("Failed to fetch receipt details", e);
+        }
+
+        // Use the actual payment method from the backend
+        const paymentMode = txn.method || 'Credit / Debit';
+
+        generateAndDownloadReceipt({
+            id: txn.id,
+            date: txn.date,
+            description: detailedDescription,
+            amount: txn.amount,
+            status: txn.status,
+            method: paymentMode,
+            subItems: subItems.length > 0 ? subItems : null
+        });
     };
 
     return (
@@ -174,13 +305,15 @@ const TravelerPaymentsPanel = () => {
                 <h3 style={{ fontSize: '1.2rem', color: '#334155', marginBottom: '20px', fontWeight: '600' }}>Saved Payment Methods</h3>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px' }}>
-                    {cards.length === 0 ? (
+                    {loadingCards ? (
+                        <p style={{ color: '#64748b', fontStyle: 'italic' }}>Loading saved cards...</p>
+                    ) : cards.length === 0 ? (
                         <p style={{ color: '#64748b', fontStyle: 'italic' }}>No saved payment methods. Add one to checkout faster.</p>
                     ) : (
                         cards.map(card => (
-                            <div key={card.id} style={{
+                            <div key={card.cardId} style={{
                                 background: 'white',
-                                border: `1px solid ${card.isDefault ? 'var(--primary-color)' : '#e2e8f0'}`,
+                                border: `1px solid ${card.isDefault ? 'var(--primary-color, #0f766e)' : '#e2e8f0'}`,
                                 borderRadius: '16px',
                                 padding: '24px',
                                 position: 'relative',
@@ -208,7 +341,7 @@ const TravelerPaymentsPanel = () => {
                                     <div style={{
                                         width: '48px',
                                         height: '32px',
-                                        background: card.brandColor,
+                                        background: card.brandColor || '#1A1F71',
                                         borderRadius: '4px',
                                         display: 'flex',
                                         alignItems: 'center',
@@ -217,27 +350,27 @@ const TravelerPaymentsPanel = () => {
                                         fontSize: '1.2rem',
                                         marginRight: '15px'
                                     }}>
-                                        {card.icon}
+                                        💳
                                     </div>
                                     <div>
-                                        <h4 style={{ margin: '0 0 4px 0', fontSize: '1.1rem', color: '#0f172a' }}>{card.type}</h4>
-                                        <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem', fontFamily: 'monospace' }}>•••• {card.last4}</p>
+                                        <h4 style={{ margin: '0 0 4px 0', fontSize: '1.1rem', color: '#0f172a' }}>{card.cardType}</h4>
+                                        <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem', fontFamily: 'monospace' }}>•••• {card.cardNumberLast4}</p>
                                     </div>
                                 </div>
 
-                                <p style={{ margin: '0 0 20px 0', color: '#64748b', fontSize: '0.85rem' }}>Expires {card.expiry}</p>
+                                <p style={{ margin: '0 0 20px 0', color: '#64748b', fontSize: '0.85rem' }}>Expires {card.expiryDate}</p>
 
                                 <div style={{ display: 'flex', gap: '10px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
                                     {!card.isDefault && (
                                         <button
-                                            onClick={() => handleSetDefault(card.id)}
-                                            style={{ background: 'none', border: 'none', color: 'var(--primary-color)', fontWeight: '500', fontSize: '0.85rem', cursor: 'pointer', padding: 0 }}
+                                            onClick={() => handleSetDefault(card.cardId)}
+                                            style={{ background: 'none', border: 'none', color: 'var(--primary-color, #0f766e)', fontWeight: '500', fontSize: '0.85rem', cursor: 'pointer', padding: 0 }}
                                         >
                                             Make Default
                                         </button>
                                     )}
                                     <button
-                                        onClick={() => handleRemoveCard(card.id)}
+                                        onClick={() => handleRemoveCard(card.cardId)}
                                         style={{ background: 'none', border: 'none', color: '#ef4444', fontWeight: '500', fontSize: '0.85rem', cursor: 'pointer', padding: 0, marginLeft: card.isDefault ? '0' : 'auto' }}
                                     >
                                         Remove
@@ -261,10 +394,15 @@ const TravelerPaymentsPanel = () => {
                                 <th style={{ padding: '16px 24px', fontWeight: '600', color: '#475569', fontSize: '0.9rem' }}>Description</th>
                                 <th style={{ padding: '16px 24px', fontWeight: '600', color: '#475569', fontSize: '0.9rem' }}>Amount</th>
                                 <th style={{ padding: '16px 24px', fontWeight: '600', color: '#475569', fontSize: '0.9rem' }}>Status</th>
+                                <th style={{ padding: '16px 24px', fontWeight: '600', color: '#475569', fontSize: '0.9rem' }}>Action</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {transactions.map((txn, idx) => (
+                            {loadingTxns ? (
+                                <tr><td colSpan="5" style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Loading transactions...</td></tr>
+                            ) : transactions.length === 0 ? (
+                                <tr><td colSpan="5" style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>No transaction history found.</td></tr>
+                            ) : transactions.map((txn, idx) => (
                                 <tr key={txn.id} style={{ borderBottom: idx === transactions.length - 1 ? 'none' : '1px solid #f1f5f9' }}>
                                     <td style={{ padding: '16px 24px', color: '#64748b', fontSize: '0.95rem' }}>{txn.date}</td>
                                     <td style={{ padding: '16px 24px', color: '#0f172a', fontSize: '0.95rem', fontWeight: '500' }}>{txn.description}</td>
@@ -282,6 +420,29 @@ const TravelerPaymentsPanel = () => {
                                         }}>
                                             {txn.status}
                                         </span>
+                                    </td>
+                                    <td style={{ padding: '16px 24px' }}>
+                                        <button
+                                            onClick={() => handleDownloadReceipt(txn)}
+                                            style={{
+                                                background: 'transparent',
+                                                border: '1px solid #cbd5e1',
+                                                padding: '6px 12px',
+                                                borderRadius: '6px',
+                                                cursor: 'pointer',
+                                                fontSize: '0.8rem',
+                                                color: '#0f766e',
+                                                fontWeight: '600',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '6px',
+                                                transition: 'background 0.2s'
+                                            }}
+                                            onMouseEnter={(e) => e.currentTarget.style.background = '#f1f5f9'}
+                                            onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                                        >
+                                            <span style={{ fontSize: '1rem' }}>📄</span> Download
+                                        </button>
                                     </td>
                                 </tr>
                             ))}

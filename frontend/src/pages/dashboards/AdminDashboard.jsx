@@ -34,7 +34,7 @@ const NAV_ITEMS = [
     { id: 'rides', icon: '🚗', label: 'Rides & Services' },
     { id: 'pricing', icon: '🏷️', label: 'Pricing Engine' },
     { id: 'profile', icon: '👤', label: 'Profile Settings' },
-    { id: 'tickets', icon: '🎫', label: 'Support Tickets' },
+    { id: 'tickets',label: 'Support Tickets' },
 ];
 
 const StatCard = ({ value, label, color = '#0d9488', icon }) => (

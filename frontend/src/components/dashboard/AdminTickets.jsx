@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 function AdminTickets() {
   const [tickets, setTickets] = useState([]);
   const [responseInputs, setResponseInputs] = useState({});
-  const [filter, setFilter] = useState("ALL");
+  const [filter, setFilter] = useState("OPEN");
 
   const fetchTickets = async () => {
     try {
@@ -51,27 +51,65 @@ function AdminTickets() {
     }
   };
 
+  const handleResolve = async (ticketId) => {
+  const response = responseInputs[ticketId];
+
+  if (!response || !response.trim()) {
+    alert("Please write an admin response before resolving this ticket.");
+    return;
+  }
+
+  try {
+    await fetch(
+      `http://localhost:8081/api/tickets/${ticketId}/response?response=${encodeURIComponent(response)}`,
+      { method: "PUT" }
+    );
+
+    await fetch(
+      `http://localhost:8081/api/tickets/${ticketId}/status?status=RESOLVED`,
+      { method: "PUT" }
+    );
+
+    setResponseInputs((prev) => ({ ...prev, [ticketId]: "" }));
+    fetchTickets();
+  } catch (error) {
+    console.error("Error resolving ticket:", error);
+  }
+};
+
   return (
     <div>
       <div className="panel-header">
         <h2 className="panel-title">Manage Support Tickets</h2>
 
-        <div style={{ marginBottom: "15px" }}>
-  <button onClick={() => setFilter("ALL")} style={{ marginRight: 8 }}>
+        <div style={{ marginBottom: "15px", display: "flex", gap: "10px", flexWrap: "wrap" }}>
+  <button 
+  className ={filter === "ALL" ? "btn btn-primary btn-sm" : "btn btn-outline-dark btn-sm"}
+  onClick={() => setFilter("ALL")} >
     All
   </button>
 
-  <button onClick={() => setFilter("OPEN")} style={{ marginRight: 8 }}>
+  <button 
+  className = {filter === "OPEN" ? "btn btn-primary btn-sm" : "btn btn-outline-dark btn-sm"}
+  onClick={() => setFilter("OPEN")}>
     Open
   </button>
 
-  <button onClick={() => setFilter("IN_PROGRESS")} style={{ marginRight: 8 }}>
+  <button 
+  className = {filter === "IN_PROGRESS" ? "btn btn-primary btn-sm" : "btn btn-outline-dark btn-sm"}
+  onClick={() => setFilter("IN_PROGRESS")}>
     In Progress
   </button>
 
-  <button onClick={() => setFilter("RESOLVED")}>
+  <button 
+  className = {filter === "RESOLVED" ? "btn btn-primary btn-sm" : "btn btn-outline-dark btn-sm"}
+  onClick={() => setFilter("RESOLVED")}>
     Resolved
   </button>
+
+  <p style={{ marginBottom: "12px", color: "#667085"}}>
+    Total tickets: {tickets.length}
+  </p>
   </div>
       </div>
 
@@ -144,8 +182,8 @@ function AdminTickets() {
                 <button className="btn btn-outline-dark btn-sm" onClick={() => updateStatus(ticket.ticketId, "IN_PROGRESS")}>
                   In Progress
                 </button>
-                <button className="btn btn-primary btn-sm" onClick={() => updateStatus(ticket.ticketId, "RESOLVED")}>
-                  Resolve
+                <button className="btn btn-primary btn-sm" onClick={() => handleResolve(ticket.ticketId)}>
+                Resolve
                 </button>
               </div>
 

@@ -5,6 +5,7 @@ function RaiseTicket() {
   const [description, setDescription] = useState("");
   const [userName, setUserName] = useState("");
   const [category, setCategory] = useState("");
+  const [error, setError] = useState("");
 
   useEffect(() => {
   const name = localStorage.getItem("userName");
@@ -16,6 +17,22 @@ function RaiseTicket() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    setError("");
+
+    if (!subject.trim()) {
+  setError("Subject is required.");
+  return;
+}
+
+   if (!category) {
+  setError("Please select a ticket category.");
+  return;
+}
+
+if (!description.trim()) {
+  setError("Description is required.");
+  return;
+}
     const userId = localStorage.getItem("userId");
 
     if (!userId) {
@@ -45,6 +62,7 @@ const ticketData = {
 
       await response.json();
       alert("Ticket submitted successfully!");
+      setError("");
       setSubject("");
       setDescription("");
       setCategory("");
@@ -76,7 +94,13 @@ const ticketData = {
         <p style={{ marginBottom: "20px", color: "#667085" }}>
           Having an issue with a booking, driver, guide, or service? Raise a ticket and our admin team will review it.
         </p>
-        
+
+      {error && (
+        <p style={{ color: "#dc2626", marginBottom: "12px", fontWeight: "500" }}>
+        {error}
+        </p>
+           )}
+             
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: "16px" }}>
             <label style={{ fontWeight: "600", display: "block", marginBottom: "8px" }}>
@@ -106,6 +130,7 @@ const ticketData = {
   <select
     value={category}
     onChange={(e) => setCategory(e.target.value)}
+    required
     style={{
       width: "100%",
       padding: "12px",

@@ -34,6 +34,11 @@ function AdminTickets() {
     const response = responseInputs[ticketId];
     if (!response) return;
 
+    if (!response || !response.trim()) {
+  alert("Admin response cannot be empty.");
+  return;
+    }
+
     try {
       await fetch(
         `http://localhost:8081/api/tickets/${ticketId}/response?response=${encodeURIComponent(response)}`,

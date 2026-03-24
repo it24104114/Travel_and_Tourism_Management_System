@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 // Mirroring the public mock data
 const DESTINATIONS_DATA = {
@@ -33,6 +33,7 @@ const DESTINATIONS_DATA = {
 
 const TravelerDestinationDetailsPanel = ({ destinationSlug, onBack, onHotelSelect }) => {
 
+
     // Fallback for slugs not in our rich mock data
     const destination = DESTINATIONS_DATA[destinationSlug] || {
         title: destinationSlug.charAt(0).toUpperCase() + destinationSlug.slice(1).replace('-', ' '),
@@ -43,6 +44,20 @@ const TravelerDestinationDetailsPanel = ({ destinationSlug, onBack, onHotelSelec
             { id: `h2-${destinationSlug}`, name: `Cozy Stay ${destinationSlug}`, price: 85, rating: 4.0, image: 'https://images.unsplash.com/photo-1542314831-c6a420828f41?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80' }
         ]
     };
+
+    const [reviews, setReviews] = useState([]);
+
+       useEffect(() => {
+        fetch(`http://localhost:8081/api/feedback/target?targetType=DESTINATION&targetId=${destinationSlug}`)
+        .then((res) => res.json())
+        .then((data) => setReviews(data))
+        .catch((err) => console.error("Error fetching reviews:", err));
+       }, [destinationSlug]);
+
+const averageRating =
+    reviews.length > 0
+        ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
+        : null;
 
     return (
         <div>
@@ -98,6 +113,13 @@ const TravelerDestinationDetailsPanel = ({ destinationSlug, onBack, onHotelSelec
                     <p style={{ color: '#e2e8f0', maxWidth: '800px', fontSize: '1.1rem', lineHeight: '1.6' }}>
                         {destination.description}
                     </p>
+
+                    {averageRating && (
+                    <p style={{ color: '#facc15', marginTop: '12px', fontSize: '1rem', fontWeight: '600' }}>
+                     ★ {averageRating} / 5 from {reviews.length} traveler review{reviews.length > 1 ? 's' : ''}
+                     </p>
+                    )}
+
                 </div>
             </div>
 
@@ -169,6 +191,82 @@ const TravelerDestinationDetailsPanel = ({ destinationSlug, onBack, onHotelSelec
                         </div>
                     ))}
                 </div>
+
+                {/* Traveler Reviews Section */}
+<div style={{ marginTop: '50px' }}>
+    <h2 style={{ fontSize: '1.8rem', color: '#0f172a', marginBottom: '20px', fontFamily: 'var(--font-heading)' }}>
+        Traveler Reviews
+    </h2>
+
+    {reviews.length === 0 ? (
+        <div
+            style={{
+                backgroundColor: 'white',
+                borderRadius: '16px',
+                padding: '24px',
+                border: '1px solid #e2e8f0',
+                color: '#64748b'
+            }}
+        >
+            No reviews yet for this destination. Be the first traveler to share your experience!
+        </div>
+    ) : (
+        <div style={{ display: 'grid', gap: '16px' }}>
+            {reviews.map((review) => (
+                <div
+                    key={review.feedbackId}
+                    style={{
+                        backgroundColor: 'white',
+                        borderRadius: '16px',
+                        padding: '20px',
+                        border: '1px solid #e2e8f0',
+                        boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)'
+                    }}
+                >
+                    <div
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            marginBottom: '10px',
+                            flexWrap: 'wrap',
+                            gap: '10px'
+                        }}
+                    >
+                        <h3 style={{ margin: 0, color: '#1f2937', fontSize: '1.1rem' }}>
+                            {review.title}
+                        </h3>
+
+                        <span style={{ color: '#d97706', fontWeight: '700' }}>
+                            {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
+                        </span>
+                    </div>
+
+                    <p style={{ marginBottom: '10px', color: '#475569', lineHeight: '1.6' }}>
+                        {review.comment}
+                    </p>
+
+                    <div
+                        style={{
+                            fontSize: '0.9rem',
+                            color: '#64748b',
+                            display: 'flex',
+                            gap: '16px',
+                            flexWrap: 'wrap'
+                        }}
+                    >
+                        <span><strong>User ID:</strong> {review.userId}</span>
+                        <span><strong>Recommend:</strong> {review.recommend ? 'Yes' : 'No'}</span>
+                        <span>
+                            <strong>Posted:</strong> {review.createdAt ? new Date(review.createdAt).toLocaleDateString() : 'N/A'}
+                        </span>
+                    </div>
+                </div>
+                   ))}
+               </div>
+               )}
+          </div>
+
             </div>
         </div>
     );

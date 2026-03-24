@@ -11,7 +11,7 @@ import TravelerPaymentsPanel from '../../components/dashboard/TravelerPaymentsPa
 import TravelerSavedDestinationsPanel from '../../components/dashboard/TravelerSavedDestinationsPanel';
 import RaiseTicket from '../../components/dashboard/RaiseTicket';
 import MyTickets from '../../components/dashboard/MyTickets';
-
+import GiveFeedback from '../../components/dashboard/GiveFeedback';
 
 function useScrollReveal() {
     const ref = useRef(null);
@@ -37,6 +37,7 @@ const NAV_ITEMS = [
     { id: 'payments', icon: '💳', label: 'Billing & Payments' },
     { id: 'tickets', icon: '🎫', label: 'Support & Complaints' },
     { id: 'myTickets', icon: '📋', label: 'My Tickets' },
+    { id: 'feedback', label: 'Feedback & Reviews' },
 ];
 
 const TravelerDashboard = () => {
@@ -161,6 +162,7 @@ const TravelerDashboard = () => {
                         {activeTab === 'rewards' && <RewardsPanel />}
                         {activeTab === 'tickets' && <RaiseTicket />}
                         {activeTab === 'myTickets' && <MyTickets />}
+                        {activeTab === 'feedback' && <GiveFeedback />}
                     </section>
                 </div>
             </main>

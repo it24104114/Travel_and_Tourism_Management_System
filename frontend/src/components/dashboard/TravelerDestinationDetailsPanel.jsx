@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 // Mirroring the public mock data
 const DESTINATIONS_DATA = {
@@ -46,6 +47,9 @@ const TravelerDestinationDetailsPanel = ({ destinationSlug, onBack, onHotelSelec
     };
 
     const [reviews, setReviews] = useState([]);
+    const [openMenuId, setOpenMenuId] = useState(null);
+    const navigate = useNavigate();
+    const loggedInUserId = Number(localStorage.getItem("userId"));
 
        useEffect(() => {
         fetch(`http://localhost:8081/api/feedback/target?targetType=DESTINATION&targetId=${destinationSlug}`)
@@ -53,6 +57,23 @@ const TravelerDestinationDetailsPanel = ({ destinationSlug, onBack, onHotelSelec
         .then((data) => setReviews(data))
         .catch((err) => console.error("Error fetching reviews:", err));
        }, [destinationSlug]);
+
+       {/* Function to handle review deletion with confirmation */}
+       const handleDeleteReview = async (feedbackId) => {
+    const confirmed = window.confirm("Are you sure you want to delete this review?");
+    if (!confirmed) return;
+
+    try {
+        await fetch(`http://localhost:8081/api/feedback/${feedbackId}`, {
+            method: "DELETE",
+        });
+
+        setReviews((prev) => prev.filter((review) => review.feedbackId !== feedbackId));
+        setOpenMenuId(null);
+    } catch (error) {
+        console.error("Error deleting review:", error);
+    }
+      };
 
 const averageRating =
     reviews.length > 0
@@ -223,24 +244,104 @@ const averageRating =
                         boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)'
                     }}
                 >
+
+                    {/* (add 3 dot only for logged user can edir or dlt. Review Header with Rating and Action Menu for Own Reviews */}
+                    <div
+    style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: '10px',
+        flexWrap: 'wrap',
+        gap: '10px',
+        position: 'relative'
+    }}
+>
+    <h3 style={{ margin: 0, color: '#1f2937', fontSize: '1.1rem' }}>
+        {review.title}
+    </h3>
+
+    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', position: 'relative' }}>
+        <span style={{ color: '#d97706', fontWeight: '700' }}>
+            {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
+        </span>
+
+        {loggedInUserId === review.userId && (
+            <div style={{ position: 'relative' }}>
+                <button
+                    type="button"
+                    onClick={() =>
+                        setOpenMenuId(openMenuId === review.feedbackId ? null : review.feedbackId)
+                    }
+                    style={{
+                        background: 'none',
+                        border: 'none',
+                        fontSize: '20px',
+                        cursor: 'pointer',
+                        color: '#475569',
+                        padding: '4px 8px',
+                        borderRadius: '8px'
+                    }}
+                >
+                    ⋮
+                </button>
+
+                {openMenuId === review.feedbackId && (
                     <div
                         style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            marginBottom: '10px',
-                            flexWrap: 'wrap',
-                            gap: '10px'
+                            position: 'absolute',
+                            top: '34px',
+                            right: 0,
+                            background: '#fff',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '10px',
+                            boxShadow: '0 8px 20px rgba(0,0,0,0.08)',
+                            minWidth: '150px',
+                            zIndex: 10,
+                            overflow: 'hidden'
                         }}
                     >
-                        <h3 style={{ margin: 0, color: '#1f2937', fontSize: '1.1rem' }}>
-                            {review.title}
-                        </h3>
+                        <button
+                            type="button"                
+                            onClick={() => {
+                            setOpenMenuId(null);
+                            localStorage.setItem("travelerActiveTab", "myFeedback");
+                            navigate('/dashboard/traveler');
+                            }}
 
-                        <span style={{ color: '#d97706', fontWeight: '700' }}>
-                            {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
-                        </span>
+                            style={{
+                                width: '100%',
+                                textAlign: 'left',
+                                padding: '10px 14px',
+                                border: 'none',
+                                background: '#fff',
+                                cursor: 'pointer'
+                            }}
+                        >
+                            Edit in My Feedback
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => handleDeleteReview(review.feedbackId)}
+                            style={{
+                                width: '100%',
+                                textAlign: 'left',
+                                padding: '10px 14px',
+                                border: 'none',
+                                background: '#fff',
+                                cursor: 'pointer',
+                                color: '#b91c1c'
+                            }}
+                        >
+                            Delete
+                        </button>
                     </div>
+                )}
+            </div>
+        )}
+    </div>
+</div> {/* finish  */}
 
                     <p style={{ marginBottom: '10px', color: '#475569', lineHeight: '1.6' }}>
                         {review.comment}

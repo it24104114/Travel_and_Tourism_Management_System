@@ -7,6 +7,8 @@ const PricingEnginePanel = () => {
     const [isAddingRule, setIsAddingRule] = useState(false);
     const [editingRuleId, setEditingRuleId] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [deleteTarget, setDeleteTarget] = useState(null); // { id, name }
+    const [deleting, setDeleting] = useState(false);
 
     const defaultRule = {
         offerName: '',
@@ -62,21 +64,29 @@ const PricingEnginePanel = () => {
         }
     };
 
-    const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this rule?')) return;
+    const confirmDelete = (rule) => {
+        setDeleteTarget({ id: rule.offerId, name: rule.offerName });
+    };
+
+    const handleDelete = async () => {
+        if (!deleteTarget) return;
+        setDeleting(true);
         try {
-            const res = await fetch(`${BASE}/${id}`, {
+            const res = await fetch(`${BASE}/${deleteTarget.id}`, {
                 method: 'DELETE',
                 headers: { 'Authorization': `Bearer ${getToken()}` }
             });
             if (res.ok) {
-                fetchRules();
+                setRules(prev => prev.filter(r => r.offerId !== deleteTarget.id));
+                setDeleteTarget(null);
             } else {
                 alert('Failed to delete rule.');
             }
         } catch (err) {
             console.error('Failed to delete rule', err);
             alert('Error deleting rule.');
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -96,7 +106,6 @@ const PricingEnginePanel = () => {
         e.preventDefault();
         try {
             if (editingRuleId) {
-                // Update existing rule
                 const res = await fetch(`${BASE}/${editingRuleId}`, {
                     method: 'PUT',
                     headers: {
@@ -114,7 +123,6 @@ const PricingEnginePanel = () => {
                     alert(`Failed to update rule: ${errData.error || res.statusText}`);
                 }
             } else {
-                // Create new rule
                 const res = await fetch(BASE, {
                     method: 'POST',
                     headers: {
@@ -204,13 +212,60 @@ const PricingEnginePanel = () => {
 
     return (
         <div>
+            {/* Delete Confirmation Modal */}
+            {deleteTarget && (
+                <div style={{
+                    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    zIndex: 1000
+                }}>
+                    <div style={{
+                        background: '#fff', borderRadius: '16px', padding: '32px',
+                        maxWidth: '420px', width: '90%', boxShadow: '0 20px 60px rgba(0,0,0,0.2)'
+                    }}>
+                        <div style={{ fontSize: '2.5rem', textAlign: 'center', marginBottom: '16px' }}>🗑️</div>
+                        <h3 style={{ margin: '0 0 12px', textAlign: 'center', color: '#0f172a', fontSize: '1.25rem' }}>
+                            Delete Pricing Rule
+                        </h3>
+                        <p style={{ textAlign: 'center', color: '#64748b', marginBottom: '28px' }}>
+                            Are you sure you want to delete <strong>&quot;{deleteTarget.name}&quot;</strong>?
+                            This action cannot be undone.
+                        </p>
+                        <div style={{ display: 'flex', gap: '12px' }}>
+                            <button
+                                onClick={() => setDeleteTarget(null)}
+                                disabled={deleting}
+                                style={{
+                                    flex: 1, padding: '12px', borderRadius: '8px',
+                                    border: '1px solid #e2e8f0', background: '#f8fafc',
+                                    cursor: 'pointer', fontWeight: '500', color: '#64748b'
+                                }}>
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleDelete}
+                                disabled={deleting}
+                                style={{
+                                    flex: 1, padding: '12px', borderRadius: '8px',
+                                    border: 'none', background: '#ef4444',
+                                    cursor: deleting ? 'not-allowed' : 'pointer',
+                                    fontWeight: '600', color: '#fff',
+                                    opacity: deleting ? 0.7 : 1
+                                }}>
+                                {deleting ? 'Deleting...' : 'Delete Rule'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                <h2 className="panel-title">Dynamic Pricing Engine</h2>
+                <h2 className="panel-title">Pricing Engine</h2>
                 <button className="btn btn-primary btn-sm" onClick={() => setIsAddingRule(true)}>+ Add Rule</button>
             </div>
 
             <p style={{ color: 'var(--text-light)', marginBottom: '30px' }}>
-                Configure platform-wide pricing rules to dynamically adjust rates for travel packages and rides based on conditions.
+                Configure platform-wide pricing rules to adjust rates for travel packages and rides based on conditions.
             </p>
 
             <div style={{ background: '#fff', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
@@ -254,7 +309,6 @@ const PricingEnginePanel = () => {
                                     </span>
                                 </td>
                                 <td style={{ padding: '20px', textAlign: 'center' }}>
-                                    {/* Custom Toggle Switch */}
                                     <div
                                         onClick={() => toggleRule(rule)}
                                         style={{
@@ -285,7 +339,7 @@ const PricingEnginePanel = () => {
                                 </td>
                                 <td style={{ padding: '20px', textAlign: 'right' }}>
                                     <button onClick={() => handleEditClick(rule)} style={{ background: 'none', border: 'none', color: '#3b82f6', cursor: 'pointer', marginRight: '15px' }}>✏️ Edit</button>
-                                    <button onClick={() => handleDelete(rule.offerId)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}>🗑️ Delete</button>
+                                    <button onClick={() => confirmDelete(rule)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}>🗑️ Delete</button>
                                 </td>
                             </tr>
                         ))}
@@ -297,7 +351,6 @@ const PricingEnginePanel = () => {
                     </tbody>
                 </table>
             </div>
-
         </div>
     );
 };

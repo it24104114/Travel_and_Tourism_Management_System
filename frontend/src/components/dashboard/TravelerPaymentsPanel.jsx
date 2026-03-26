@@ -13,13 +13,13 @@ const TravelerPaymentsPanel = () => {
     useEffect(() => {
         const userId = localStorage.getItem('userId');
         const token = localStorage.getItem('token');
-        if (userId) {
+        if (userId && token) {
             fetch(`http://localhost:8081/api/pricing/payments/user/${userId}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             })
-                .then(res => res.json())
+                .then(res => res.ok ? res.json() : [])
                 .then(data => {
-                    // Map the backend data to display format
+                    if (!Array.isArray(data)) { setLoadingTxns(false); return; }
                     const mapped = data.map(p => ({
                         id: p.paymentId,
                         bookingId: p.bookingId,
@@ -30,7 +30,6 @@ const TravelerPaymentsPanel = () => {
                         method: p.paymentMethod === 'STAR_POINTS' ? 'Star Points' : 'Credit / Debit',
                         status: p.paymentStatus === 'COMPLETED' ? 'Completed' : p.paymentStatus
                     }));
-                    // sort by date descending
                     mapped.sort((a, b) => new Date(b.date) - new Date(a.date));
                     setTransactions(mapped);
                     setLoadingTxns(false);
@@ -39,19 +38,24 @@ const TravelerPaymentsPanel = () => {
                     console.error("Failed to fetch transactions:", err);
                     setLoadingTxns(false);
                 });
+
             // Fetch user's saved cards
             fetch(`http://localhost:8081/api/pricing/saved-cards/user/${userId}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             })
-                .then(res => res.json())
+                .then(res => res.ok ? res.json() : [])
                 .then(data => {
-                    setCards(data);
+                    setCards(Array.isArray(data) ? data : []);
                     setLoadingCards(false);
                 })
                 .catch(err => {
                     console.error("Failed to fetch cards:", err);
                     setLoadingCards(false);
                 });
+        } else {
+            // No auth data available — stop showing loaders
+            setLoadingCards(false);
+            setLoadingTxns(false);
         }
     }, []);
 

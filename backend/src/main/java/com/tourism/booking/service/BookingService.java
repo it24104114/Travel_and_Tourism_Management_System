@@ -21,6 +21,8 @@ public class BookingService {
     private TripScheduleRepository scheduleRepo;
     @Autowired
     private BookingStatusHistoryRepository historyRepo;
+    @Autowired
+    private HotelBookingRepository hotelBookingRepo;
 
     // ── Booking CRUD ──
     public List<Booking> getAllBookings() {
@@ -137,5 +139,15 @@ public class BookingService {
         h.setOldStatus(oldStatus);
         h.setNewStatus(newStatus);
         historyRepo.save(h);
+    }
+
+    // ── Hotel Bookings ──
+    public HotelBooking saveHotelBooking(HotelBooking b) {
+        if (b == null) throw new RuntimeException("Hotel booking cannot be null");
+        return hotelBookingRepo.save(b);
+    }
+
+    public List<HotelBooking> getHotelBookingsByUser(Long userId) {
+        return userId == null ? List.of() : hotelBookingRepo.findByUserIdOrderByCreatedAtDesc(userId);
     }
 }

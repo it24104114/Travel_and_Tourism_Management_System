@@ -13,6 +13,7 @@ import RaiseTicket from '../../components/dashboard/RaiseTicket';
 import MyTickets from '../../components/dashboard/MyTickets';
 import GiveFeedback from '../../components/dashboard/GiveFeedback';
 import MyFeedback from '../../components/dashboard/MyFeedback';
+import MyBookingsPanel from '../../components/dashboard/MyBookingsPanel';
 
 function useScrollReveal() {
     const ref = useRef(null);
@@ -48,8 +49,8 @@ const TravelerDashboard = () => {
     const location = useLocation();
 
     const [activeTab, setActiveTab] = useState(
-    localStorage.getItem("travelerActiveTab") || 'bookings'
-);
+        localStorage.getItem("travelerActiveTab") || 'bookings'
+    );
 
     const [selectedDestination, setSelectedDestination] = useState(null);
     const [selectedHotel, setSelectedHotel] = useState(null);
@@ -57,23 +58,23 @@ const TravelerDashboard = () => {
     const [savedDestinations, setSavedDestinations] = useState([]);
 
     useEffect(() => {
-    const savedTab = localStorage.getItem("travelerActiveTab");
-    if (savedTab) {
-        setActiveTab(savedTab);
-    }
+        const savedTab = localStorage.getItem("travelerActiveTab");
+        if (savedTab) {
+            setActiveTab(savedTab);
+        }
     }, [location]);
 
-    
-    const handleTabChange = (tabId) => {
-    setActiveTab(tabId);
-    localStorage.setItem("travelerActiveTab", tabId);
 
-    if (tabId !== 'destinations') {
-        setSelectedDestination(null);
-        setSelectedHotel(null);
-        setIsCheckoutActive(false);
-    }
-};
+    const handleTabChange = (tabId) => {
+        setActiveTab(tabId);
+        localStorage.setItem("travelerActiveTab", tabId);
+
+        if (tabId !== 'destinations') {
+            setSelectedDestination(null);
+            setSelectedHotel(null);
+            setIsCheckoutActive(false);
+        }
+    };
 
     const handleCheckoutComplete = () => {
         setIsCheckoutActive(false);
@@ -88,10 +89,14 @@ const TravelerDashboard = () => {
         );
     };
 
-    {/* I add this for Clear active tab on logout to reset state for next login */}
     const handleLogout = () => {
-    localStorage.removeItem("travelerActiveTab");
-    navigate('/signin');
+        // Clear all auth data so the next login starts fresh
+        localStorage.removeItem('travelerActiveTab');
+        localStorage.removeItem('token');
+        localStorage.removeItem('userId');
+        localStorage.removeItem('userRole');
+        localStorage.removeItem('userName');
+        navigate('/signin');
     };
 
     const activeLabel = NAV_ITEMS.find(n => n.id === activeTab)?.label || 'Dashboard';
@@ -137,19 +142,7 @@ const TravelerDashboard = () => {
                 <div className="dashboard-content reveal">
                     <section className="dashboard-panel">
                         {activeTab === 'bookings' && (
-                            <div>
-                                <div className="panel-header">
-                                    <h2 className="panel-title">My Bookings</h2>
-                                    <button className="btn btn-primary btn-sm" onClick={() => handleTabChange('destinations')}>+ New Trip</button>
-                                </div>
-                                <div className="empty-state">
-                                    <div className="empty-icon">🧳</div>
-                                    <p>You have no upcoming trips yet.<br />Start exploring and plan your dream Sri Lanka adventure!</p>
-                                    <button className="btn btn-outline-dark" onClick={() => handleTabChange('destinations')}>
-                                        Explore Destinations →
-                                    </button>
-                                </div>
-                            </div>
+                            <MyBookingsPanel onNewTrip={() => handleTabChange('destinations')} />
                         )}
 
                         {activeTab === 'destinations' && (

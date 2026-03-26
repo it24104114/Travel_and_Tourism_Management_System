@@ -196,6 +196,32 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
             });
 
             if (res.ok) {
+                const paymentData = await res.json().catch(() => ({}));
+
+                // Save hotel booking details to database
+                const checkInDate = new Date().toISOString().split('T')[0];
+                const checkOutDate = new Date(Date.now() + NIGHTS * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+                await fetch('http://localhost:8081/api/bookings/hotel-bookings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        userId: parseInt(userId, 10),
+                        paymentId: paymentData.paymentId || null,
+                        hotelId: hotelId,
+                        hotelName: hotel.name,
+                        location: hotel.location,
+                        nights: NIGHTS,
+                        checkIn: checkInDate,
+                        checkOut: checkOutDate,
+                        amount: FINAL_TOTAL,
+                        paymentMethod: usePoints ? 'Star Points' : 'Credit / Debit',
+                        status: 'CONFIRMED'
+                    })
+                }).catch(e => console.error('Failed to save hotel booking', e));
+
                 if (!usePoints && paymentMethod === 'card' && selectedCardId === 'new') {
                     let type = 'Visa';
                     let color = '#1A1F71';
@@ -499,3 +525,4 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
 };
 
 export default TravelerCheckoutPanel;
+

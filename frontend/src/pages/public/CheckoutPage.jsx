@@ -90,7 +90,7 @@ const CheckoutPage = () => {
                                     <div className="card-fields">
                                         <div className="form-group">
                                             <label>Name on Card</label>
-                                            <input type="text" placeholder="John Doe" required />
+                                            <input type="text" placeholder="User Default" required />
                                         </div>
                                         <div className="form-group">
                                             <label>Card Number</label>

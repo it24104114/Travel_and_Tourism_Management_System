@@ -5,8 +5,8 @@ const MyProfile = () => {
     const userRole = localStorage.getItem('userRole') || 'Guest';
 
     const [form, setForm] = useState({
-        fullName: 'John Doe',
-        email: 'john@example.com',
+        fullName: 'User Default',
+        email: 'user@example.com',
         phone: '+94 77 123 4567',
         currentPassword: '',
         newPassword: '',

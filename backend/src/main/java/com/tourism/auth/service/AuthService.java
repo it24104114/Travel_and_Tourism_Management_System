@@ -34,11 +34,13 @@ public class AuthService {
 
         validateName(req.getFullName());
 
-        if (req.getEmail() == null || !req.getEmail().matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+        String normalizedEmail = req.getEmail() == null ? null : req.getEmail().trim().toLowerCase();
+
+        if (normalizedEmail == null || !normalizedEmail.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
             throw new RuntimeException("Invalid email format");
         }
 
-        if (userRepo.existsByEmail(req.getEmail())) {
+        if (userRepo.existsByEmail(normalizedEmail)) {
             throw new RuntimeException("Email already registered");
         }
 
@@ -48,7 +50,7 @@ public class AuthService {
         validateRole(role);
 
         User user = new User();
-        user.setEmail(req.getEmail());
+        user.setEmail(normalizedEmail);
         user.setPassword(passwordEncoder.encode(req.getPassword()));
         user.setName(req.getFullName());
         user.setRole(role);
@@ -63,11 +65,13 @@ public class AuthService {
     public User createUserByAdmin(User newUser) {
     validateName(newUser.getName());
 
-    if (newUser.getEmail() == null || !newUser.getEmail().matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+    String normalizedEmail = newUser.getEmail() == null ? null : newUser.getEmail().trim().toLowerCase();
+
+    if (normalizedEmail == null || !normalizedEmail.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
         throw new RuntimeException("Invalid email format");
     }
 
-    if (userRepo.existsByEmail(newUser.getEmail().trim())) {
+    if (userRepo.existsByEmail(normalizedEmail)) {
         throw new RuntimeException("Email already registered");
     }
 
@@ -81,7 +85,7 @@ public class AuthService {
 
     User user = new User();
     user.setName(newUser.getName().trim());
-    user.setEmail(newUser.getEmail().trim());
+    user.setEmail(normalizedEmail);
     user.setPassword(passwordEncoder.encode(newUser.getPassword()));
     user.setRole(newUser.getRole());
     user.setAccountStatus(status);
@@ -90,7 +94,8 @@ public class AuthService {
 }
 
     public LoginResponse login(LoginRequest req) {
-        User user = userRepo.findByEmail(req.getEmail())
+        String normalizedEmail = req.getEmail() == null ? null : req.getEmail().trim().toLowerCase();
+        User user = userRepo.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new RuntimeException("Invalid email or password"));
         if (!passwordEncoder.matches(req.getPassword(), user.getPassword())) {
             throw new RuntimeException("Invalid email or password");

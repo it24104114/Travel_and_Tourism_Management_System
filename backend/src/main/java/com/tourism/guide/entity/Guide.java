@@ -1,5 +1,5 @@
 package com.tourism.guide.entity;
-
+//data annotation
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -21,7 +21,7 @@ public class Guide {
     private String languagesSpoken;
 
     @Column(name = "experience_years")
-    private Integer experienceYears;
+    private String experienceYears;
 
     @Column(name = "certification_level")
     private String certificationLevel;

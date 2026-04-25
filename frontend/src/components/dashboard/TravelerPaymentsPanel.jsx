@@ -252,7 +252,7 @@ const TravelerPaymentsPanel = () => {
                                 <label style={{ fontSize: '0.85rem', color: '#64748b', display: 'block', marginBottom: '5px' }}>Name on Card</label>
                                 <input
                                     type="text"
-                                    placeholder="John Doe"
+                                    placeholder="User Default"
                                     value={newCard.name}
                                     onChange={e => { setNewCard({ ...newCard, name: e.target.value }); setErrors({ ...errors, name: '' }) }}
                                     style={{ width: '100%', padding: '10px 12px', border: errors.name ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', outline: 'none' }}

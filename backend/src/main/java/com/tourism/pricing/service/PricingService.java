@@ -1,11 +1,13 @@
 package com.tourism.pricing.service;
 
 import com.tourism.auth.service.AuthService;
+import com.tourism.finance.service.FinanceAuditService;
 import com.tourism.pricing.entity.*;
 import com.tourism.pricing.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.tourism.pricing.repository.DiscountCategoryRepository;
 import com.tourism.pricing.repository.MemberTierOfferRepository;
 import com.tourism.pricing.repository.SavedCardRepository;
@@ -41,6 +43,9 @@ public class PricingService {
     @Autowired
     private AuthService authService;
 
+    @Autowired
+    private FinanceAuditService financeAuditService;
+
     // ── Payments ──
     public List<Payment> getAllPayments() {
         return paymentRepo.findAll();
@@ -58,7 +63,20 @@ public class PricingService {
         return paymentRepo.save(p);
     }
 
-    public Payment processPayment(Payment p) {
+    @Transactional
+    public Payment processPayment(Payment p, String idempotencyKey) {
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            var existing = paymentRepo.findByIdempotencyKey(idempotencyKey.trim());
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+            p.setIdempotencyKey(idempotencyKey.trim());
+        }
+
+        if (p.getCurrency() == null || p.getCurrency().isBlank()) {
+            p.setCurrency("LKR");
+        }
+
         p.setPaymentStatus("COMPLETED");
         Payment saved = paymentRepo.save(p);
         // Award coins: 1 coin per $10 spent
@@ -87,6 +105,8 @@ public class PricingService {
             } catch (Exception ignored) {
             }
         }
+
+        financeAuditService.logFinanceAction("PAYMENT_PROCESSED paymentId=" + saved.getPaymentId());
         return saved;
     }
 
@@ -151,6 +171,7 @@ public class PricingService {
                 });
     }
 
+    @Transactional
     public Wallet topUpWallet(Long userId, Double amount) {
         Wallet w = createOrGetWallet(userId);
         w.setBalance(w.getBalance() + amount);
@@ -161,6 +182,7 @@ public class PricingService {
         tx.setTransactionType("CREDIT");
         tx.setDescription("Wallet top-up");
         walletTxRepo.save(tx);
+        financeAuditService.logFinanceAction("WALLET_TOPUP userId=" + userId + " amount=" + amount);
         return w;
     }
 
@@ -173,6 +195,7 @@ public class PricingService {
         return coinRepo.findByUserId(userId);
     }
 
+    @Transactional
     public CoinRedemption redeemCoins(Long userId, Integer coinsToRedeem) {
         Wallet wallet = walletRepo.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("Wallet not found"));
@@ -185,7 +208,9 @@ public class PricingService {
         redemption.setUserId(userId);
         redemption.setCoinsUsed(coinsToRedeem);
         redemption.setDiscountAmount(discount);
-        return coinRepo.save(redemption);
+        CoinRedemption saved = coinRepo.save(redemption);
+        financeAuditService.logFinanceAction("COINS_REDEEMED userId=" + userId + " coins=" + coinsToRedeem);
+        return saved;
     }
 
     // ── Packages ──

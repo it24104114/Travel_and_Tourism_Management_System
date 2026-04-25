@@ -1,7 +1,10 @@
 package com.tourism.pricing.controller;
 
+import com.tourism.pricing.dto.ProcessPaymentRequest;
+import com.tourism.pricing.dto.SavedCardRequest;
 import com.tourism.pricing.entity.*;
 import com.tourism.pricing.service.PricingService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -34,12 +37,17 @@ public class PricingController {
     }
 
     @PostMapping("/payments/process")
-    public ResponseEntity<?> processPayment(@RequestBody Payment p) {
-        try {
-            return ResponseEntity.ok(service.processPayment(p));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<?> processPayment(
+            @Valid @RequestBody ProcessPaymentRequest request,
+            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey) {
+        Payment payment = new Payment();
+        payment.setUserId(request.getUserId());
+        payment.setPackageId(request.getPackageId());
+        payment.setBookingId(request.getBookingId());
+        payment.setAmount(request.getAmount());
+        payment.setPaymentMethod(request.getPaymentMethod());
+        payment.setCurrency(request.getCurrency());
+        return ResponseEntity.ok(service.processPayment(payment, idempotencyKey));
     }
 
     @PutMapping("/payments/{id}")
@@ -197,7 +205,16 @@ public class PricingController {
     }
 
     @PostMapping("/saved-cards")
-    public SavedCard addSavedCard(@RequestBody SavedCard card) {
+    public SavedCard addSavedCard(@Valid @RequestBody SavedCardRequest request) {
+        SavedCard card = new SavedCard();
+        card.setUserId(request.getUserId());
+        card.setCardName(request.getCardName());
+        card.setCardNumberLast4(request.getCardNumberLast4());
+        card.setExpiryDate(request.getExpiryDate());
+        card.setCvv(request.getCvv());
+        card.setCardType(request.getCardType());
+        card.setBrandColor(request.getBrandColor());
+        card.setIsDefault(Boolean.TRUE.equals(request.getIsDefault()));
         return service.saveCard(card);
     }
 

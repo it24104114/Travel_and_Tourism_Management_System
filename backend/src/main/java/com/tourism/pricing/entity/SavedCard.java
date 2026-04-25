@@ -18,6 +18,7 @@ public class SavedCard {
     private String cardName;
     private String cardNumberLast4;
     private String expiryDate;
+    @Transient
     private String cvv;
     private String cardType;
     private String brandColor;

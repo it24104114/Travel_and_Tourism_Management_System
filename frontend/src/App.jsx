@@ -25,13 +25,12 @@ import GuideDashboard from './pages/dashboards/GuideDashboard'
 import RiderDashboard from './pages/dashboards/RiderDashboard'
 
 import ProtectedRoute from './components/ProtectedRoute'
+import ChatbotWidget from './components/ui/chatbot/ChatbotWidget'
 
-
-// Layout
-import Navbar from './components/layout/Navbar'
 
 const App = () => (
-    <Routes>
+    <>
+        <Routes>
         <Route path="/" element={<GuestHomePage />} />
         <Route path="/destinations" element={<DestinationsPage />} />
         <Route path="/about" element={<AboutPage />} />
@@ -86,7 +85,9 @@ const App = () => (
         </ProtectedRoute>
         }
     />
-    </Routes>
-   )
+        </Routes>
+        <ChatbotWidget />
+    </>
+)
 
 export default App

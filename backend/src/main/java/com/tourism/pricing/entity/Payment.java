@@ -1,8 +1,15 @@
 package com.tourism.pricing.entity;
 
-import jakarta.persistence.*;
-import lombok.Data;
 import java.time.LocalDateTime;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import lombok.Data;
 
 @Entity
 @Table(name = "payments")
@@ -24,6 +31,9 @@ public class Payment {
 
     private String paymentMethod; // CARD, WALLET, CASH
     private String paymentStatus = "PENDING";
+    @Column(name = "idempotency_key")
+    private String idempotencyKey;
+    private String currency = "LKR";
     private LocalDateTime transactionDate;
 
     @PrePersist

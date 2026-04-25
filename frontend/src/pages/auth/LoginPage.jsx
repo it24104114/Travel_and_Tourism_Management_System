@@ -68,12 +68,13 @@ const LoginPage = () => {
                     </div>
 
                     <div className="demo-creds">
-                        <p>Demo Credentials <span style={{fontWeight:'normal'}}>(password: <code>password123</code>)</span></p>
+                        <p>Demo Credentials</p>
                         <ul>
-                            <li><strong>Admin:</strong> nimal.admin@tourism.lk</li>
-                            <li><strong>Traveler:</strong> amal.perera@tourism.lk</li>
-                            <li><strong>Rider:</strong> kasun.rider@tourism.lk</li>
-                            <li><strong>Provider:</strong> priya.provider@tourism.lk</li>
+                            <li><strong>Admin:</strong> admin@gmail.com (Admin1234)</li>
+                            <li><strong>Admin (seed):</strong> nimal.admin@tourism.lk (Password@123)</li>
+                            <li><strong>Traveler:</strong> amal.perera@tourism.lk (Password@123)</li>
+                            <li><strong>Rider:</strong> kasun.rider@tourism.lk (Password@123)</li>
+                            <li><strong>Provider:</strong> priya.provider@tourism.lk (Password@123)</li>
                         </ul>
                     </div>
 

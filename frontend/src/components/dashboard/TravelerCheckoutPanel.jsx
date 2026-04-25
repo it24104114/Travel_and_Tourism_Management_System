@@ -26,6 +26,7 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
     const [pointsBalance, setPointsBalance] = useState(0);
     const [offers, setOffers] = useState([]);
     const [usePoints, setUsePoints] = useState(false);
+    const [idempotencyKey] = useState(() => `checkout-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
 
     useEffect(() => {
         const userId = localStorage.getItem('userId');
@@ -190,7 +191,8 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
+                    'Authorization': `Bearer ${token}`,
+                    'X-Idempotency-Key': idempotencyKey,
                 },
                 body: JSON.stringify(payload)
             });
@@ -266,7 +268,11 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                 onCheckoutComplete();
             } else {
                 const errData = await res.json().catch(() => ({}));
-                alert(`Payment failed: ${errData.error || res.statusText}`);
+                if (res.status === 409) {
+                    alert('This checkout request was already processed. Avoiding duplicate payment.');
+                } else {
+                    alert(`Payment failed: ${errData.error || res.statusText}`);
+                }
             }
         } catch (error) {
             console.error("Payment error", error);
@@ -380,7 +386,7 @@ const TravelerCheckoutPanel = ({ hotelId, onBack, onCheckoutComplete }) => {
                                             <div style={{ marginTop: savedCards.length > 0 ? '20px' : '0' }}>
                                                 <div className="form-group">
                                                     <label style={{ fontSize: '0.85rem', color: '#64748b' }}>Name on Card</label>
-                                                    <input type="text" placeholder="John Doe" value={cardDetails.name} onChange={e => { setCardDetails({ ...cardDetails, name: e.target.value }); setErrors({ ...errors, name: '' }) }} style={{ width: '100%', padding: '12px', border: errors.name ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
+                                                    <input type="text" placeholder="User Default" value={cardDetails.name} onChange={e => { setCardDetails({ ...cardDetails, name: e.target.value }); setErrors({ ...errors, name: '' }) }} style={{ width: '100%', padding: '12px', border: errors.name ? '1px solid #ef4444' : '1px solid #cbd5e1', borderRadius: '8px', marginTop: '5px', outline: 'none' }} />
                                                     {errors.name && <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>{errors.name}</span>}
                                                 </div>
                                                 <div className="form-group" style={{ marginTop: '15px' }}>

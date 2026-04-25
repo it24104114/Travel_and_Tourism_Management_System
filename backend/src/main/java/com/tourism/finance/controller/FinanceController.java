@@ -1,7 +1,15 @@
 package com.tourism.finance.controller;
 
+import com.tourism.finance.dto.GenerateReportRequest;
+import com.tourism.finance.dto.CreateReportJobRequest;
+import com.tourism.finance.dto.ReportJobResponse;
 import com.tourism.finance.entity.*;
+import com.tourism.finance.service.FinanceAnalyticsService;
+import com.tourism.finance.service.FinanceSeedService;
 import com.tourism.finance.service.FinanceService;
+import com.tourism.finance.service.FinancialReportJobService;
+import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,6 +23,21 @@ import java.util.Map;
 public class FinanceController {
 
     @Autowired private FinanceService service;
+    @Autowired private FinanceAnalyticsService analyticsService;
+    @Autowired private FinancialReportJobService financialReportJobService;
+    @Autowired private FinanceSeedService financeSeedService;
+
+    @GetMapping("/db-status")
+    public ResponseEntity<?> getDbStatus() {
+        return ResponseEntity.ok(financeSeedService.getDbStatus());
+    }
+
+    @PostMapping("/seed-demo")
+    public ResponseEntity<?> seedDemoFinanceData(
+            @RequestParam(defaultValue = "40") int count,
+            @RequestParam(defaultValue = "false") boolean force) {
+        return ResponseEntity.ok(financeSeedService.seedDemoData(count, force));
+    }
 
     // ── Employees ──
     @GetMapping("/employees")
@@ -90,6 +113,9 @@ public class FinanceController {
     @PostMapping("/transactions")
     public FinancialTransaction createTransaction(@RequestBody FinancialTransaction t) { return service.saveTransaction(t); }
 
+    @PostMapping("/transaction")
+    public FinancialTransaction createTransactionV2(@RequestBody FinancialTransaction t) { return service.saveTransaction(t); }
+
     @DeleteMapping("/transactions/{id}")
     public ResponseEntity<?> deleteTransaction(@PathVariable Long id) {
         service.deleteTransaction(id);
@@ -101,7 +127,34 @@ public class FinanceController {
     public List<FinancialReport> getAllReports() { return service.getAllReports(); }
 
     @PostMapping("/reports/generate")
-    public FinancialReport generateReport(@RequestBody FinancialReport report) { return service.generateReport(report); }
+    public FinancialReport generateReport(@Valid @RequestBody GenerateReportRequest request) {
+        FinancialReport report = new FinancialReport();
+        report.setReportType(request.getReportType());
+        report.setStartDate(request.getStartDate());
+        report.setEndDate(request.getEndDate());
+        report.setGeneratedBy(request.getGeneratedBy());
+        return service.generateReport(report);
+    }
+
+    @PostMapping("/reports/jobs")
+    public ReportJobResponse createReportJob(@Valid @RequestBody CreateReportJobRequest request) {
+        return financialReportJobService.createJob(request);
+    }
+
+    @GetMapping("/reports/jobs")
+    public List<ReportJobResponse> getRecentReportJobs() {
+        return financialReportJobService.listLatestJobs();
+    }
+
+    @GetMapping("/reports/jobs/{jobId}")
+    public ReportJobResponse getReportJob(@PathVariable String jobId) {
+        return financialReportJobService.getJob(jobId);
+    }
+
+    @GetMapping("/reports/jobs/{jobId}/download")
+    public ResponseEntity<Resource> downloadReportJob(@PathVariable String jobId) {
+        return financialReportJobService.downloadJobOutput(jobId);
+    }
 
     @DeleteMapping("/reports/{id}")
     public ResponseEntity<?> deleteReport(@PathVariable Long id) {
@@ -147,5 +200,21 @@ public class FinanceController {
     public ResponseEntity<?> deleteProviderPayment(@PathVariable Long id) {
         service.deleteProviderPayment(id);
         return ResponseEntity.ok(Map.of("message", "Provider payment deleted"));
+    }
+
+    // ── Analytics / ML ──
+    @PostMapping("/fraud-check")
+    public ResponseEntity<?> fraudCheck(@RequestBody Map<String, Object> payload) {
+        return ResponseEntity.ok(analyticsService.fraudCheck(payload));
+    }
+
+    @PostMapping("/insights/forecast")
+    public ResponseEntity<?> revenueForecast(@RequestBody Map<String, Object> payload) {
+        return ResponseEntity.ok(analyticsService.forecast(payload));
+    }
+
+    @PostMapping("/insights/segment")
+    public ResponseEntity<?> customerSegmentation(@RequestBody Map<String, Object> payload) {
+        return ResponseEntity.ok(analyticsService.segment(payload));
     }
 }
